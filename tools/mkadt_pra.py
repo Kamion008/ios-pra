@@ -33,6 +33,13 @@ TIMEBASE = 1920000          # dmesg: "Architected cp15 timer(s) running at 1.92M
 CORTEX_A53 = 1700000000     # live DT clock-frequency of the four 1.7 GHz A53s
 CORTEX_A53_HI = 2100000000  # live DT clock-frequency of the 0x100..0x103 cluster
 
+# XNU's single boot_args window, in MiB, from dram-base 0x88000000. 1408
+# (0x58000000) is the committed stage-A ceiling (0x88000000..0xe0000000);
+# PRA_DRAM_MB=1024 builds the older, proven 1 GiB reference image for A/B
+# boot evidence without editing the code. The loader's bounds check uses
+# RAM_END, the maximum end, so the size only has to fit under it.
+DRAM_MB = int(os.environ.get('PRA_DRAM_MB', '1408'))
+
 
 def set_prop(node, name, value):
     for i, (key, flags, _) in enumerate(node.props):
@@ -76,7 +83,7 @@ def build():
     # BOOTSTRAP_TABLE_SIZE), so no kernel change is needed to grow further.
     # Keep in sync with RAM_END in shim/pra/boot_main.c.
     set_prop(chosen, 'dram-base', mkadt.u64(0x88000000))
-    set_prop(chosen, 'dram-size', mkadt.u64(0x58000000))
+    set_prop(chosen, 'dram-size', mkadt.u64(DRAM_MB << 20))
     set_prop(chosen, 'firmware-version', mkadt.cstr('pra-hi6250-entry'))
     set_prop(chosen, 'system-firmware-version', mkadt.cstr('pra-hi6250-entry'))
     # The donor (S8) proved this block is what lets Setup's scene go
