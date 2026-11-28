@@ -1,0 +1,83 @@
+pra: 0206 - present and touch on the panel AppleCLCD really has
+
+Two fictions, one cause. SweetFramebuffer adopted a 1125x2436 logical
+display whenever the loader's framebuffer was merely smaller (PRA's is
+1080x1920), which set fOffX/fOffY = 22/258. present() subtracts those
+offsets from every layer rectangle, so it copied from surface (22,258)
+into panel (0,0): the whole UI was shifted up-left by 22x258 px and
+whatever fell outside the panel was cropped - on a panel with no
+scaler, there is nothing to absorb the difference.
+
+SweetHIDTouch normalised the digitizer into the same fiction, and worse:
+its native fLogicalH was hardcoded 2400 while the panel is 1920. A
+touch at the home indicator (y=1880) was therefore reported at y=1560,
+and every drag travelled only 79% of the finger's distance. That is why
+the bottom-edge gestures - unlock, go home, app switcher - could never
+start no matter how slowly the finger moved, while a tap (a point that
+only needs to land inside one big icon) still appeared to work.
+
+Fix: adopt the 1125x2436 fiction only when the framebuffer really is
+that size, and take the touch logical geometry from the console PE_Video
+with zero offsets, so present() is a straight 1080x1920 copy and the
+digitizer maps 1:1 onto what the render server draws.
+
+Verified against ring71/ring72: CA presents 1080x1920 layers (a 0,0
+1080x1920, b 0,0 1080x1920) while the old code shifted them by 22,258;
+the touch telemetry clamps y at 1919 and the injected point was divided
+by 2436.
+
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -195,7 +195,16 @@
+ 		fLogicalH = SWEET_FB_LOGICAL_H;
+ 	}
+ #elif !defined(ARM64_BOARD_CONFIG_A5XELTE)
+-	if (!native && fWidth <= SWEET_FB_LOGICAL_W && fHeight <= SWEET_FB_LOGICAL_H) {
++	/*
++	 * 0206: the 1125x2436 logical panel is only honest when the loader's
++	 * framebuffer really is that size. PRA's is 1080x1920 and has no
++	 * scaler, so the old "<=" test made fOffX/fOffY 22/258: present()
++	 * then copied from surface (22,258) into panel (0,0) - a shift plus a
++	 * crop of the right and bottom edges - and the digitizer normalised
++	 * into the same fiction, so a touch at the home indicator was
++	 * reported over 300 px up and no bottom-edge gesture ever started.
++	 */
++	if (!native && fWidth == SWEET_FB_LOGICAL_W && fHeight == SWEET_FB_LOGICAL_H) {
+ 		fLogicalW = SWEET_FB_LOGICAL_W;
+ 		fLogicalH = SWEET_FB_LOGICAL_H;
+ 	}
+--- a/iokit/Kernel/arm/hid/SweetHID.cpp
++++ b/iokit/Kernel/arm/hid/SweetHID.cpp
+@@ -439,10 +439,28 @@
+ 	fLogicalH = 1920;
+ 	fOffX = fOffY = 0;
+ #else
+-	fLogicalW = native ? 1080 : 1125;
+-	fLogicalH = native ? 2400 : 2436;
+-	fOffX = (fLogicalW - 1080) / 2;
+-	fOffY = (fLogicalH - 2400) / 2;
++	/*
++	 * 0206: map the digitizer onto the display the render server really
++	 * draws - the loader's framebuffer - instead of a hardcoded
++	 * 1125x2436/2400 fiction. On PRA (1080x1920) the old fLogicalH of
++	 * 2436 reported a touch at the home indicator (y=1880) as y=1560 and
++	 * compressed every drag to 79% of the finger's travel, so neither the
++	 * bottom-edge gesture nor a scroll could fire.
++	 */
++	{
++		PE_Video video;
++
++		if (PE_current_console(&video) && video.v_width &&
++		    video.v_height) {
++			fLogicalW = (int32_t)video.v_width;
++			fLogicalH = (int32_t)video.v_height;
++		} else {
++			fLogicalW = 1080;
++			fLogicalH = 1920;
++		}
++		fOffX = fOffY = 0;
++	}
++	(void)native;
+ #endif
+ 	/* The digitizer covers the main display (backboardd maps it 1:1). */
+ 	setProperty("DisplayIntegrated", kOSBooleanTrue);
