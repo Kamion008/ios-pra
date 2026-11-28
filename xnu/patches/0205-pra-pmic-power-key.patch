@@ -45,8 +45,9 @@ sweet_hid_key() already exists from 0198):
     was lost - a stuck key would otherwise turn the next press into a
     continuation.
  3. The power-on press that is still latched in the PMIC at boot is
-    consumed at init and logged as stale=, so the driver never injects a
-    wake nobody asked for.
+    consumed at init, logged as stale= and kept in the latched set until a
+    read-back proves the clear, so a PMIC that ignores write-1-clear cannot
+    fire a spurious wake (or blank the screen) at boot.
 
 MARKER (workflow assert): 'PRA pmk: power key armed' - printed once when
 the window maps; 'PRA pmk: power key down' / 'up' follow each press.
@@ -114,7 +115,7 @@ deliverable.
  static vm_offset_t pra_i2c_regs;        /* 0xFFD73000 window */
  static vm_offset_t pra_gpio_regs;       /* 0xFFF1D000 window */
  static uint8_t pra_tar;                 /* configured TAR, 0 = needs setup */
-@@ -1084,6 +1113,32 @@
+@@ -1084,6 +1113,37 @@
  	uint32_t reads_total = 0, last_len = 0;
  	unsigned backoff = 0;
  	static bool poll_announced;   /* 0190: the poll-mode line once */
@@ -139,6 +140,11 @@ deliverable.
 +			if (stale) {
 +				pra_touch_wr32(pmk_regs, PRA_PMK_STATUS_OFF,
 +				    stale);
++				/* Treat the consumed flags as latched until a
++				 * read-back proves the clear: a latch that
++				 * ignores write-1-clear must not fire a
++				 * spurious wake (or a blank screen) at boot. */
++				pmk_latched = stale;
 +			}
 +			printf("PRA pmk: power key armed (stale=%#x)\n",
 +			    stale);
@@ -147,7 +153,7 @@ deliverable.
  
  	if (tick < 1) {
  		tick = 1;
-@@ -1101,6 +1156,52 @@
+@@ -1101,6 +1161,52 @@
  
  		(void)tsleep(&pra_touch_chan, PZERO, "pratch", tick);
  		loops++;
@@ -200,7 +206,7 @@ deliverable.
  		if (!pra_gpio_regs) {
  			continue;
  		}
-@@ -1705,6 +1806,7 @@
+@@ -1705,6 +1811,7 @@
  	bool want = false;
  	uint32_t dbg = 0;
  	uint32_t rst = 0;
@@ -208,7 +214,7 @@ deliverable.
  
  	if (!os_atomic_cmpxchg(&pra_touch_started, want, true, relaxed)) {
  		return;
-@@ -1713,6 +1815,8 @@
+@@ -1713,6 +1820,8 @@
  	pra_touch_dbg = dbg == 1;
  	(void)PE_parse_boot_argn("pratouchreset", &rst, sizeof(rst));
  	pra_touch_rst = rst == 1;
