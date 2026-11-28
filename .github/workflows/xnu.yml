@@ -145,9 +145,11 @@ jobs:
             || { echo "0195 never entered the apply phase"; exit 1; }
           grep -F "patches/0196-pra-touch-swipe.patch" build.log \
             || { echo "0196 never entered the apply phase"; exit 1; }
+          grep -F "patches/0205-pra-pmic-power-key.patch" build.log \
+            || { echo "0205 never entered the apply phase"; exit 1; }
           # entry in the apply list is not success: build.sh skips with a
           # warning naming the patch - fail on any skip of OUR patches.
-          ! grep -E "Skipping patch .*(0176-pra-emmc|0177-pra-touch|0178-pra-touch|0179-pra-aks|0180-pra-touch|0181-pra-i2c|0182-pra-i2c|0183-pra-i2c|0184-pra-bringup|0185-pra-i2c|0186-pra-i2c|0187-pra-async|0188-pra-touch|0189-pra-touch|0190-pra-touch|0191-pra-hid|0192-pra-hid|0193-pra-touch|0194-pra-touch|0195-pra-touch|0196-pra-touch)" build.log \
+          ! grep -E "Skipping patch .*(0176-pra-emmc|0177-pra-touch|0178-pra-touch|0179-pra-aks|0180-pra-touch|0181-pra-i2c|0182-pra-i2c|0183-pra-i2c|0184-pra-bringup|0185-pra-i2c|0186-pra-i2c|0187-pra-async|0188-pra-touch|0189-pra-touch|0190-pra-touch|0191-pra-hid|0192-pra-hid|0193-pra-touch|0194-pra-touch|0195-pra-touch|0196-pra-touch|0205-pra-pmic)" build.log \
             || { echo "one of our patches was SKIPPED"; exit 1; }
 
       - name: Package build tree for local compiles
@@ -365,6 +367,10 @@ jobs:
           # a cpus=8 panic would show only the stock "unexpectedly owned by"
           # string and the owner would stay unknown.
           strings -a "$kernel" | grep -F 'PRA LOCK: ticket' >/dev/null
+          # 0205 PMIC power-key guard: the driver's arming line is printed once
+          # the hi6555c window maps, and the per-press lines follow it. If 0205
+          # is skipped, a dead power button looks like a dead PMIC instead.
+          strings -a "$kernel" | grep -F 'PRA pmk: power key armed' >/dev/null
           # 0184 bring-up guard: the IOMCU pulse + the vendor-polarity
           # reset + the LDO VSET writes (the stock-delta replication).
           strings -a "$kernel" | grep -F 'PRA touch: iomcu reset pulsed' >/dev/null
