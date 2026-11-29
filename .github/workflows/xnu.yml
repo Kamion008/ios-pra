@@ -147,10 +147,32 @@ jobs:
             || { echo "0196 never entered the apply phase"; exit 1; }
           grep -F "patches/0205-pra-pmic-power-key.patch" build.log \
             || { echo "0205 never entered the apply phase"; exit 1; }
+          grep -F "patches/0207-pra-geometry-markers-and-fbtime.patch" build.log \
+            || { echo "0207 never entered the apply phase"; exit 1; }
           # entry in the apply list is not success: build.sh skips with a
           # warning naming the patch - fail on any skip of OUR patches.
-          ! grep -E "Skipping patch .*(0176-pra-emmc|0177-pra-touch|0178-pra-touch|0179-pra-aks|0180-pra-touch|0181-pra-i2c|0182-pra-i2c|0183-pra-i2c|0184-pra-bringup|0185-pra-i2c|0186-pra-i2c|0187-pra-async|0188-pra-touch|0189-pra-touch|0190-pra-touch|0191-pra-hid|0192-pra-hid|0193-pra-touch|0194-pra-touch|0195-pra-touch|0196-pra-touch|0205-pra-pmic)" build.log \
-            || { echo "one of our patches was SKIPPED"; exit 1; }
+          #
+          # 0206 (run 46177106495) was skipped by build.sh with
+          #   "error: patch failed: iokit/Kernel/arm/hid/SweetHID.cpp:439"
+          # and the hand-maintained name list below did NOT contain 0206,
+          # so the run stayed green and the phone booted a kernel that never
+          # contained the patch. The list is now DERIVED from the patch
+          # directory, so a new patch can never be silently skipped again:
+          # every pra-*.patch in dxb/patches must appear in the apply phase
+          # and must NOT appear in a "Skipping patch" line.
+          set -e
+          OURS=$(ls dxb/patches/ | grep -E '^[0-9]{4}-pra-.*\.patch$' || true)
+          if [ -z "$OURS" ]; then echo "no pra- patches found in dxb/patches"; exit 1; fi
+          SKIPPED=0
+          for p in $OURS; do
+            grep -Fq "patches/$p" build.log \
+              || { echo "FATAL: $p never entered the apply phase"; SKIPPED=1; }
+            if grep -F "Skipping patch" build.log | grep -Fq "/$p "; then
+              echo "FATAL: $p was SKIPPED by build.sh"; SKIPPED=1
+            fi
+          done
+          [ "$SKIPPED" -eq 0 ] || { echo "one of our patches was SKIPPED"; exit 1; }
+          echo "all $(echo "$OURS" | wc -w | tr -d ' ') pra- patches applied"
 
       - name: Package build tree for local compiles
         if: always()
@@ -371,6 +393,13 @@ jobs:
           # the hi6555c window maps, and the per-press lines follow it. If 0205
           # is skipped, a dead power button looks like a dead PMIC instead.
           strings -a "$kernel" | grep -F 'PRA pmk: power key armed' >/dev/null
+          # 0207 timebase + markers guard: the panel geometry is printed from
+          # the FIRST present (start() runs before the pralog ring exists) and
+          # sweetfbtime=1 times present() every 100 frames. The timebase
+          # constant itself is a number, so these two format strings are the
+          # only compiled-in proof that 0207 applied.
+          strings -a "$kernel" | grep -F 'SWEET FB: panel %ux%u off %d,%d logical %ux%u dotpitch %u' >/dev/null
+          strings -a "$kernel" | grep -F 'SWEET FB: present avg %llu us over %llu, last %llu us' >/dev/null
           # 0184 bring-up guard: the IOMCU pulse + the vendor-polarity
           # reset + the LDO VSET writes (the stock-delta replication).
           strings -a "$kernel" | grep -F 'PRA touch: iomcu reset pulsed' >/dev/null
