@@ -161,8 +161,12 @@ jobs:
           # every pra-*.patch in dxb/patches must appear in the apply phase
           # and must NOT appear in a "Skipping patch" line.
           set -e
-          OURS=$(ls dxb/patches/ | grep -E '^[0-9]{4}-pra-.*\.patch$' || true)
-          if [ -z "$OURS" ]; then echo "no pra- patches found in dxb/patches"; exit 1; fi
+          # NOTE: this step runs with `working-directory: dxb`, so the patch
+          # dir is `patches/` here, not `dxb/patches/` (that path made CI
+          # 46273505816 fail with "no pra- patches found" after the build
+          # itself had already succeeded and applied 0207).
+          OURS=$(ls patches/ | grep -E '^[0-9]{4}-pra-.*\.patch$' || true)
+          if [ -z "$OURS" ]; then echo "no pra- patches found in patches/"; exit 1; fi
           SKIPPED=0
           for p in $OURS; do
             grep -Fq "patches/$p" build.log \
