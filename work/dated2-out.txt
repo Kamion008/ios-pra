@@ -1,0 +1,50 @@
+== work/ring73-full.txt: 11 anchors (cal, line, proc)
+      120.7 s  L713    backboardd
+      240.7 s  L1101   backboardd
+      240.7 s  L1104   SpringBoard
+      475.1 s  L2113   backboardd
+      475.1 s  L2116   SpringBoard
+      595.1 s  L2539   backboardd
+      595.1 s  L2545   SpringBoard
+      732.2 s  L3040   backboardd
+      732.2 s  L3048   SpringBoard
+      852.2 s  L3310   backboardd
+      852.2 s  L3317   SpringBoard
+
+== 36 hits for /powerreq|power change notified|^SWEET FB: display (on|off)|TouchDetectionMode =|key 0x30 down|PRA pmk: power key down|touch 0 down at (563,1919|579,1919|454,1919|548,1919|480,1919|1067,1917)/ (line order, not time order) ==
+L1304      240.7..   475.1  SWEET FB: powerreq n=1 arg=1 off=0 keep=0 applied=0
+L1305      240.7..   475.1  SWEET FB: display on
+L1410      240.7..   475.1  SWEET FB: powerreq n=2 arg=0 off=1 keep=0 applied=1
+L1411      240.7..   475.1  SWEET FB: display off
+L1412      240.7..   475.1  SWEET FB: power change notified (off=1)
+L1691      240.7..   475.1  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 254
+L2177      475.1..   595.1  SWEET FB: powerreq n=3 arg=1 off=0 keep=0 applied=1
+L2178      475.1..   595.1  SWEET FB: display on
+L2179      475.1..   595.1  SWEET FB: power change notified (off=0)
+L2183      475.1..   595.1  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 1
+L2361      475.1..   595.1  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 254
+L2378      475.1..   595.1  SWEET FB: powerreq n=4 arg=0 off=1 keep=0 applied=1
+L2379      475.1..   595.1  SWEET FB: display off
+L2380      475.1..   595.1  SWEET FB: power change notified (off=1)
+L2955      595.1..   732.2  SWEET HID: key 0x30 down (1 clients)
+L2958      595.1..   732.2  PRA pmk: power key down
+L2975      595.1..   732.2  SWEET FB: powerreq n=5 arg=1 off=0 keep=0 applied=1
+L2976      595.1..   732.2  SWEET FB: display on
+L2977      595.1..   732.2  SWEET FB: power change notified (off=0)
+L2980      595.1..   732.2  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 257
+L3055      732.2..   852.2  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 257
+L3095      732.2..   852.2  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 254
+L3099      732.2..   852.2  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 1
+L3118      732.2..   852.2  SWEET HID: touch 0 down at 563,1919 edge
+L3139      732.2..   852.2  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 1
+L3340   >=   852.2  SWEET HID: touch 0 down at 579,1919 edge
+L3354   >=   852.2  SWEET HID: touch 0 down at 454,1919 edge
+L3388   >=   852.2  SWEET HID: touch 0 down at 548,1919 edge
+L3416   >=   852.2  SWEET HID: touch 0 down at 1067,1917 edge
+L3515   >=   852.2  SWEET HID: key 0x30 down (1 clients)
+L3518   >=   852.2  PRA pmk: power key down
+L3561   >=   852.2  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 1
+L3563   >=   852.2  SWEET HID: SweetHIDTouch keyvalue TouchDetectionMode = 1
+L3571   >=   852.2  SWEET HID: touch 0 down at 480,1919 edge
+L3584   >=   852.2  SWEET HID: key 0x30 down (1 clients)
+L3586   >=   852.2  PRA pmk: power key down

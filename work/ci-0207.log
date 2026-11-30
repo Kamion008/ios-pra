@@ -1,0 +1,227 @@
+# CI run 46273505816 (workflow_dispatch, cb896bc) - PRA, macos-15
+# Build SUCCEEDED and 0207 applied; the step failed on the guard's wrong path (dxb/patches/).
+# Trimmed from the build-log artifact (38 MB full log).
+
+=== apply phase (our patches) ===
+patches/0001-new-clang-drop-removed-auto-var-init-flag.patch
+patches/0002-new-clang-backport-UIO_STACKBUF.patch
+patches/0003-sweet-framebuffer-serial-console.patch
+patches/0004-sweet-machine-config.patch
+patches/0005-non-pac-build-fixes.patch
+patches/0006-sweet-master-config-open-source-asm-pmap.patch
+patches/0007-sweet-stub-apple-internal-headers.patch
+patches/0008-sweet-fill-closed-lib-gaps-kpc-stub.patch
+patches/0009-sweet-drop-apple-soc-only-exports.patch
+patches/0010-sweet-early-framebuffer-debug.patch
+patches/0011-sweet-physmap-alignment-padding.patch
+patches/0012-sweet-keep-debug-console-after-ttbr0.patch
+patches/0013-sweet-kmem-rng-without-corecrypto.patch
+patches/0014-sweet-kernel-hmac-prng.patch
+patches/0015-sweet-unavailable-trust-cache-runtime.patch
+patches/0016-sweet-device-tree-platform-expert.patch
+patches/0017-sweet-device-tree-virtual-timer-irq.patch
+patches/0018-sweet-boot-cpu-driver.patch
+patches/0019-sweet-builtin-pthread.patch
+patches/0020-sweet-portable-aes-cbc.patch
+patches/0021-sweet-mockfs-ramdisk-root.patch
+patches/0022-sweet-ramdisk-root-without-iomedia.patch
+patches/0023-sweet-builtin-sha256-for-libkern.patch
+patches/0024-sweet-mockfs-virtual-ramdisk-io.patch
+patches/0025-sweet-builtin-amfi-no-entitlements.patch
+patches/0026-sweet-builtin-hfs.patch
+patches/0027-sweet-bearssl-md5.patch
+patches/0028-sweet-ufs-root-device.patch
+patches/0029-sweet-unsealed-root-volume.patch
+patches/0030-sweet-ufs-writes.patch
+patches/0031-sweet-read-write-root.patch
+patches/0032-sweet-bearssl-sha1.patch
+patches/0033-sweet-bearssl-sha384-sha512.patch
+patches/0034-sweet-ufs-dma-above-4g.patch
+patches/0035-sweet-amfi-entitlements-platform-binaries.patch
+patches/0036-sweet-amfi-cs-signed.patch
+patches/0037-sweet-config-bindfs.patch
+patches/0038-sweet-applekeystore.patch
+patches/0039-sweet-coredump-default-off.patch
+patches/0040-sweet-iowatchdog.patch
+patches/0041-sweet-hfs-link-notes.patch
+patches/0042-sweet-short-exec-log.patch
+patches/0043-sweet-console-crash-log.patch
+patches/0044-sweet-crash-log-reason.patch
+patches/0045-sweet-iowatchdog-pmu-primary.patch
+patches/0046-sweet-iosurface-iomfb.patch
+patches/0047-sweet-persistent-console-log.patch
+patches/0048-sweet-devnull-tee.patch
+patches/0049-sweet-iokit-trace.patch
+patches/0050-sweet-sandbox-policy.patch
+patches/0051-sweet-crash-heap-strings.patch
+patches/0052-sweet-hfs-rename-swap.patch
+patches/0053-sweet-crash-scan-springboard.patch
+patches/0054-sweet-process-sampler.patch
+patches/0055-sweet-aks-ext-state-sampler-depth.patch
+patches/0056-sweet-fb-throttled-present.patch
+patches/0057-sweet-no-ext-resolver.patch
+patches/0058-sweet-hid-event-services.patch
+patches/0059-sweet-iphone-identity.patch
+patches/0060-sweet-keys-touch-drivers.patch
+patches/0061-sweet-iphone-x-display-size.patch
+patches/0062-sweet-touch-power-battery.patch
+patches/0063-sweet-goodix-geni-packing.patch
+patches/0064-sweet-priv-work-interval.patch
+patches/0065-sweet-smp-psci.patch
+patches/0066-sweet-crash-fault-region.patch
+patches/0067-sweet-console-mute.patch
+patches/0068-sweet-surface-lookup-cached.patch
+patches/0069-sweet-ufs-faster.patch
+patches/0070-sweet-pid-hibernate.patch
+patches/0071-sweet-touch-edge.patch
+patches/0072-sweet-usb-probe.patch
+patches/0073-sweet-usb-device-ep0.patch
+patches/0074-sweet-usb-vbus-override.patch
+patches/0075-sweet-usb-ecm.patch
+patches/0076-sweet-usb-rx-mbuf.patch
+patches/0077-sweet-usb-live-log.patch
+patches/0078-sweet-smp-8-cores.patch
+patches/0079-sweet-display-power.patch
+patches/0080-sweet-net-trace.patch
+patches/0081-sweet-usb-link-state.patch
+patches/0082-a5xelte-4k-entry.patch
+patches/0083-xcode27-iig-kernel-content.patch
+patches/0084-a5xelte-4k-user-va.patch
+patches/0085-a5xelte-board-target.patch
+patches/0086-a5xelte-gicv2-platform.patch
+patches/0087-a5xelte-shared-build-providers.patch
+patches/0088-a5xelte-exclude-sweet-display-sampler.patch
+patches/0089-a5xelte-decon-screen-checkpoints.patch
+patches/0090-a5xelte-framebuffer-console.patch
+patches/0091-a5xelte-assembly-screen-stages.patch
+patches/0092-a5xelte-xnu-early-text.patch
+patches/0093-a5xelte-39bit-kernel-va.patch
+patches/0094-a5xelte-cortex-a53-codegen.patch
+patches/0095-a5xelte-disable-pan.patch
+patches/0096-a5xelte-commpage-llsc.patch
+patches/0097-a5xelte-zone-va-size.patch
+patches/0098-a5xelte-portable-crypto.patch
+patches/0099-a5xelte-architected-timer.patch
+patches/0100-a5xelte-counter-epoch.patch
+patches/0101-a5xelte-cpu-identity.patch
+patches/0102-a5xelte-builtin-pthread.patch
+patches/0103-a5xelte-ramdisk-root-without-iostorage.patch
+patches/0104-a5xelte-emmc-gpt-probe.patch
+patches/0105-a5xelte-unsealed-hfs-root.patch
+patches/0106-a5xelte-amfi-bridge.patch
+patches/0107-a5xelte-4k-unsigned-dyld-cache.patch
+patches/0108-a5xelte-userdata-write.patch
+patches/0109-a5xelte-decon-iosurface-bridge.patch
+patches/0110-a5xelte-system-bootlog.patch
+patches/0111-a5xelte-crash-diagnostics.patch
+patches/0112-a5xelte-two-core-smp.patch
+patches/0113-a5xelte-secondary-sgi-service.patch
+patches/0114-a5xelte-gicv2-sgi-intid.patch
+patches/0115-a5xelte-eight-core-topology.patch
+patches/0116-a5xelte-container-entitlement-trace.patch
+patches/0117-a5xelte-hfs-rename-swap.patch
+patches/0118-a5xelte-home-hid-display-probe.patch
+patches/0119-a5xelte-touch-i2c2-id-probe.patch
+patches/0120-a5xelte-early-touch-text-logger.patch
+patches/0121-a5xelte-pmic-address-probe.patch
+patches/0122-a5xelte-pmic-linux-transfer-sequence.patch
+patches/0123-a5xelte-complete-touch-path.patch
+patches/0124-dreamlte-s8.patch
+patches/0125-pra-board-target.patch
+patches/0126-pra-fbcon-node.patch
+patches/0127-pra-shared-build-gates.patch
+patches/0128-pra-disable-pan.patch
+patches/0129-pra-a5-boot-mpidr-and-armv8-commpage.patch
+patches/0130-pra-define-a5xelte-at-compile-time.patch
+patches/0131-pra-battery-no-dreamlte-gauge.patch
+patches/0132-pra-platform-expert-name-match.patch
+patches/0133-pra-preempt-diagnostic.patch
+patches/0134-pra-idle-thread-diagnostic.patch
+patches/0136-pra-preempt-backtrace.patch
+patches/0137-pra-path-probe.patch
+patches/0138-pra-idle-kstack.patch
+patches/0139-pra-sdhci-emmc-root.patch
+patches/0140-pra-console-ring-log.patch
+patches/0141-pra-display-name-match.patch
+patches/0142-pra-sdhci-multi-block-read.patch
+patches/0144-pra-log-early-and-tail.patch
+patches/0145-pra-mute-keeps-the-log.patch
+patches/0146-pra-emmc-reprobe-keeps-geometry.patch
+patches/0147-pra-exec-skip-list.patch
+patches/0149-pra-emmc-split-io-stats.patch
+patches/0150-pra-fb-accept-both-boot-arg-names.patch
+patches/0151-pra-emmc-bus-width-and-mmio-stats.patch
+patches/0152-pra-charger.patch
+patches/0153-pra-setup-mach-msg-probe.patch
+patches/0156-pra-log-panic-flush.patch
+patches/0157-pra-panic-path-hook.patch
+patches/0158-pra-panic-backtrace-and-log-window.patch
+patches/0159-pra-bt-to-screen-and-flush-wait.patch
+patches/0160-pra-msg-probe-receiver-space.patch
+patches/0161-pra-sampler-start-and-setup-aim.patch
+patches/0164-pra-emmc-consolidated.patch
+patches/0165-pra-execskip-vnode-name.patch
+patches/0166-pra-emmc-wedge-proof-logging.patch
+patches/0167-pra-emmc-recovery-escalation.patch
+patches/0168-pra-emmc-telemetry.patch
+patches/0169-pra-boot-milestones.patch
+patches/0170-pra-emmc-sdma.patch
+patches/0171-pra-gpu-consolidated.patch
+patches/0172-pra-touch-probe.patch
+patches/0173-pra-stuck-thread-reporter.patch
+patches/0175-pra-block-caller-frame.patch
+patches/0176-pra-emmc-lock-scope-and-telemetry.patch
+patches/0177-pra-touch-hid.patch
+patches/0178-pra-touch-dat-window.patch
+patches/0179-pra-aks-devstate-unsupported.patch
+patches/0180-pra-touch-rails-enable.patch
+patches/0181-pra-i2c-abrt-diag.patch
+patches/0182-pra-i2c-padmux.patch
+patches/0183-pra-i2c-bus-scan.patch
+patches/0184-pra-bringup-replication.patch
+patches/0185-pra-i2c-read-path.patch
+patches/0186-pra-i2c-repeated-start.patch
+patches/0187-pra-async-desc-read.patch
+patches/0188-pra-touch-int-level.patch
+patches/0189-pra-touch-length-poll.patch
+patches/0190-pra-touch-input-poll.patch
+patches/0191-pra-hid-queue-telemetry.patch
+patches/0192-pra-hid-drain-telemetry.patch
+patches/0193-pra-touch-surface-geometry.patch
+patches/0194-pra-touch-panel-init.patch
+patches/0195-pra-touch-selftest.patch
+patches/0196-pra-touch-swipe.patch
+patches/0198-pra-power-key-control.patch
+patches/0199-pra-power-key-repeat.patch
+patches/0200-pra-power-key-arm-report.patch
+patches/0201-pra-hid-hoststate-instrumentation.patch
+patches/0202-pra-hid-hoststate-contract.patch
+patches/0203-pra-fb-power-honesty.patch
+patches/0204-pra-ticket-lock-instrument.patch
+patches/0205-pra-pmic-power-key.patch
+patches/0207-pra-geometry-markers-and-fbtime.patch
+
+=== skipped patches (all blacktop's own, none ours) ===
+patches/iobuffermemd_monterey.patch (already upstream, previously applied, or malformed): error: patch failed: iokit/Kernel/IOBufferMemoryDescriptor.cpp:332
+patches/machine_routines.patch (already upstream, previously applied, or malformed): error: patch failed: osfmk/arm64/machine_routines.c:2097
+patches/skywalk_sonoma.patch (already upstream, previously applied, or malformed): error: patch failed: bsd/skywalk/packet/os_packet.h:883
+patches/syntax_checker_sonoma.patch (already upstream, previously applied, or malformed): error: patch failed: tools/lldbmacros/core/syntax_checker.py:1
+patches/TrustCache.patch (already upstream, previously applied, or malformed): error: EXTERNAL_HEADERS/TrustCache/API.h: already exists in working directory
+
+=== build tail ===
+make -C "/Users/runner/work/ios-pra/ios-pra/dxb/build/xnu.obj/DEVELOPMENT_ARM64_PRA" -f /Users/runner/work/ios-pra/ios-pra/dxb/xnu/Makefile CURRENT_KERNEL_CONFIG=DEVELOPMENT CURRENT_ARCH_CONFIG=ARM64 CURRENT_MACHINE_CONFIG=PRA CURRENT_BUILD_CONFIG=DEVELOPMENT^ARM64^PRA SOURCE=/Users/runner/work/ios-pra/ios-pra/dxb/xnu/ RELATIVE_SOURCE_PATH=. TARGET=/Users/runner/work/ios-pra/ios-pra/dxb/build/xnu.obj/DEVELOPMENT_ARM64_PRA/ OBJPATH=/Users/runner/work/ios-pra/ios-pra/dxb/build/xnu.obj/DEVELOPMENT_ARM64_PRA do_config_install;
+/usr/bin/touch /Users/runner/work/ios-pra/ios-pra/dxb/build/xnu.obj/.symbolset.timestamp
+  🎉 XNU Build Done!
+
+=== the guard failure (Build step tail, run log) ===
+build	Build	2026-11-29T14:34:08.7483360Z ^[[36;1mif [ -z "$OURS" ]; then echo "no pra- patches found in dxb/patches"; exit 1; fi^[[0m
+build	Build	2026-11-29T14:41:06.0677570Z ^[[35;01m ⇒ ^[[39;49;00mApplying patch: /Users/runner/work/ios-pra/ios-pra/dxb/patches/0207-pra-geometry-markers-and-fbtime.patch
+build	Build	2026-11-29T14:41:06.0844370Z ls: dxb/patches/: No such file or directory
+build	Build	2026-11-29T14:41:06.0870180Z no pra- patches found in dxb/patches
+build	Build	2026-11-29T14:41:06.0916850Z ##[error]Process completed with exit code 1.
+
+=== Verify step (strings asserts) - PASSED ===
+build	Verify PRA preemption diagnostics are linked	2026-11-29T14:41:18.3745780Z ^[[36;1mecho 'PRA preemption diagnostic helper is linked and called from return_to_user.'^[[0m
+build	Verify PRA preemption diagnostics are linked	2026-11-29T14:41:18.3878190Z ^[[36;1mecho 'PRA charger, panic flush, Setup probe, 0164-0170 eMMC suite, 0165 churn fix, 0171 GPU, 0172 touch probe and 0173 sampler kernel state are linked.'^[[0m
+build	Verify PRA preemption diagnostics are linked	2026-11-29T14:41:31.6154880Z PRA preemption diagnostic helper is linked and called from return_to_user.
+build	Verify PRA preemption diagnostics are linked	2026-11-29T14:41:36.6144510Z PRA charger, panic flush, Setup probe, 0164-0170 eMMC suite, 0165 churn fix, 0171 GPU, 0172 touch probe and 0173 sampler kernel state are linked.

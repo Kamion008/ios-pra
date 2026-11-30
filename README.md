@@ -15,7 +15,7 @@ SpringBoard. Donor tree: [ios-galaxy-s8](https://github.com/Floppikrob/ios-galax
 > logs only write to the `erecovery_kernel` partition (p27); bootloaders,
 > recovery, modem, persist and EFS are never touched.
 
-## Status (2026-11-28)
+## Status (2026-11-30)
 
 | Area | State |
 | --- | --- |
@@ -24,8 +24,8 @@ SpringBoard. Donor tree: [ios-galaxy-s8](https://github.com/Floppikrob/ios-galax
 | Storage | Own Arasan SDHCI eMMC driver (polled PIO). Journaled case-sensitive HFS+ iOS root in `userdata`, read/write; GPT-probed. The 0176 per-sector locking closed the boot-wedge blocker |
 | Logs | 4 MiB console ring at the tail of `erecovery_kernel`, flushed every 10 s and on panic; pulled from TWRP |
 | iOS userland | launchd → 100+ daemons exec; the Setup wizard is bypassed (purplebuddy prefs) and DataMigration is skipped |
-| GUI | **The iOS 16.7.16 lock screen renders** (clock, unlock grabber) — CPU-only, no GPU; the wall clock was confirmed advancing (the frozen-clock theory was refuted). 0206 makes `present()` copy 1:1 with the 1080×1920 panel (it was shifted by 22/258 px and cropping the right/bottom edges); frame rate is now the open work |
-| Touch | The CYTT21403 digitizer is fully driven from the kernel: I2C bring-up, app-mode, 100 Hz input poll, HID events injected into a queue backboardd maps/arms/drains. The wake event now comes from the **real power button** (0205), so no synthetic key is needed. 0206 fixes the last bug — both the framebuffer and the digitizer normalisation adopted a 1125×2436 display on the 1080×1920 panel, which shifted the image, cropped the right/bottom edges and compressed vertical touch travel to 78.8%, so no bottom-edge gesture could start. Boot verdict pending |
+| GUI | **The iOS 16.7.16 lock screen renders** (clock, unlock grabber) — CPU-only, no GPU; the wall clock was confirmed advancing (the frozen-clock theory was refuted). The compiled geometry was already the native 1080×1920 with zero offsets (0130 defines A5XELTE; 0206 was skipped by CI and its `#elif`/`#else` arms are dead code). 0207 corrects the present throttle's timebase: the donor 26 MHz constant made `sweetfb_hz=10` a 1.354 s gap (13.54× too slow). Frame rate is now the open work |
+| Touch | The CYTT21403 digitizer is fully driven from the kernel: I2C bring-up, app-mode, 100 Hz input poll, HID events injected into a queue backboardd maps/arms/drains. 0205 added the real PMIC PONKEY path, but T25's rings show the synthetic pair still ran alongside it; T26/T27 ran `prapmk` only. Every panel wake in T25-T27 follows a power-key press, never a touch. Coordinates are native 1:1 (0194 corrected the A5XELTE surface to 68×121 mm, 1080×1920); the "1125×2436 display fiction" never applied on PRA. The bottom-edge swipe is still dead and is the open bug: kernel delivery is proven, but the 2026-11-29 audit puts the failure in backboardd/Gate event consumption, and the on-disk tracev3 does not support the "idle timer" story (no idle-timer wake record) |
 | Power button | Real hi6555c PMIC PONKEY (`ponkey@b1`, bank-0 status 0x1b0 → window 0x6c0), polled every 50 ms from the touch worker and injected as a power key (0205). User-verified. The PMIC hold bits (1 s / 6 s) are not decoded yet |
 | Diagnostics | In-kernel per-thread sampler (`sweetsample=…`): user pc/bt + kernel-side state printed to the ring; queue telemetry (enq/drop/head/tail), powerreq/display-power traces |
 | Crashes | Panic backtraces go to screen AND the eMMC ring; every kernel panic since 0156 was root-caused and fixed |
@@ -39,38 +39,47 @@ SpringBoard. Donor tree: [ios-galaxy-s8](https://github.com/Floppikrob/ios-galax
    a 512 MiB gap at 0x60000000, a 32 KiB hole at 0x87b00000); 1.375 GiB is the
    largest contiguous window. The RAM change alone (never boot-tested) is the
    prime suspect; the isolation flash (`out/pra-xnu-0202-1375mb.img`) is queued.
-2. **Touch geometry (the "swipes don't work, taps do" bug)** — 0206 stops the
-   framebuffer and the digitizer from adopting a 1125×2436 logical display on the
-   1080×1920 panel; the old fiction shifted `present()` by 22/258 px and
-   compressed every vertical touch position to 78.8%, so a swipe could never
-   start in the bottom-edge zone. Flashed 2026-11-28, verdict pending. If the UI
-   is flush but the bottom-edge swipe still fails, the next suspects are the
-   digitizer edge/mask flags, not the coordinates.
+2. **The bottom-edge swipe is still dead** — 0206 was skipped by CI (run
+   46177106495, build.log:266) and was dead code anyway, so it fixed nothing;
+   the compiled geometry was already 1080×1920 with zero offsets. ring73
+   proves the touch reached the kernel with the `edge` flag and healthy
+   delivery (`enq=438 drop=0`), yet the swipe did not unlock. The
+   2026-11-29 audit retired the geometry and idle-timer theories: no touch
+   has ever woken the panel (every T25-T27 wake is a power-key press), and
+   the on-disk tracev3 has no idle-timer wake record. The live question is
+   backboardd/Gate event consumption/routing, which needs a userland
+   tracev3. The 0193 Surface-mm and 0206 geometry suspects are refuted.
 3. **8-core (cluster-1) scheduler panic** — `cpus=8` is cmdline-only but panics on
    `pset0.sched_lock`; patch 0204 instruments it. Expected to panic (diagnostic).
 4. **Frame rate / latency** — `present()` copies 8.3 MB per layer and is capped at
-   `sweetfb_hz` copies per second (10 Hz today: 6 vsyncs between copies), while
-   CoreAnimation rasters 1080×1920 in software. The resolution path (report
-   750×1334 to iOS, upscale in `present()`) is approved and not started; the GPU
-   track ([work/hw-gpu-status.md](work/hw-gpu-status.md), patch 0171) is the long
+   `sweetfb_hz` copies per second. 0207 fixes the proven timebase error: the
+   donor 26 MHz constant made `sweetfb_hz=10` a 1.354 s gap (0.74 presents/s,
+   13.54× too slow) on PRA's 1.92 MHz architected timer. CoreAnimation still
+   rasters 1080×1920 in software; the resolution path (report 750×1334 to iOS,
+   upscale in `present()`) is approved and not started; the GPU track
+   ([work/hw-gpu-status.md](work/hw-gpu-status.md), patch 0171) is the long
    pole. The 1 Hz-polling theory is refuted: 10 Hz present did not fix gestures.
 
 **Touch status, in short:** the kernel half is fully proven (descriptor valid,
 app mode, 100 Hz poll, HID events injected and drained by backboardd with zero
-drops). The wake event now comes from the **real power button** (0205), so
-touch no longer needs a synthetic key. The last bug was geometry: the
-framebuffer and the digitizer both adopted a 1125×2436 display on a 1080×1920
-panel, which shifted the image, cropped the right/bottom edges and compressed
-vertical touch travel to 78.8% — which is why taps worked and swipes did not.
-0206 fixes both halves; the boot verdict is pending. The 1×1-rect / events:0 /
-event-shape theories remain refuted — do not re-litigate them without new
-evidence.
+drops). 0205 added the real PMIC PONKEY path, but T25 still ran the synthetic
+pair alongside it; T26/T27 ran `prapmk` only, and no touch has ever woken the
+panel. The geometry is native: 0130 defines A5XELTE, the compiled panel is
+1080×1920 with zero offsets, and 0194 corrected
+the A5XELTE surface to 68×121 mm. 0206 was skipped by CI and its edits were
+dead code; the "1125×2436 fiction" and the 78.8% vertical travel never existed
+on PRA. The bottom-edge swipe is still dead with the touch provably at the
+kernel (`edge` flag set, zero queue drops); after the 2026-11-29 audit the
+live question is backboardd/Gate event consumption/routing, not the kernel
+and not the "idle timer" story (no idle-timer wake record exists in the
+on-disk tracev3). The 1×1-rect / events:0 / event-shape theories
+remain refuted — do not re-litigate them without new evidence.
 
 The active handoff with the full state, evidence and next steps:
-[HANDOFF_2026-11-28a.md](HANDOFF_2026-11-28a.md), and the paste-ready prompt
-[work/NEXT-SESSION-2026-11-28.md](work/NEXT-SESSION-2026-11-28.md). Run diary:
+[HANDOFF_2026-11-29c.md](HANDOFF_2026-11-29c.md), and the paste-ready prompt
+[work/NEXT-SESSION-2026-11-30.md](work/NEXT-SESSION-2026-11-30.md). Run diary:
 [PRA-LX1_PROGRESS.md](PRA-LX1_PROGRESS.md), [PRA-LX1-noted.md](PRA-LX1-noted.md)
-and [work/boots.md](work/boots.md) (every boot T1→T26 with ring evidence).
+and [work/boots.md](work/boots.md) (every boot T1→T27 with ring evidence).
 Per-claim evidence: [work/claim-*.md](work/claim-0181.md). Hardware tracks:
 [work/hw-3gb-design.md](work/hw-3gb-design.md), [work/hw-8core-design.md](work/hw-8core-design.md),
 [work/hw-gpu-status.md](work/hw-gpu-status.md).
@@ -109,13 +118,13 @@ source tree, device dumps and boot photos are gitignored.
 ## Repo layout
 
 - `xnu/patches/` — the patch stack CI applies to xnu-8796 (0xx: donors,
-  1xx: PRA bring-up; `0204` is current)
+  1xx: PRA bring-up; `0207` is current)
 - `shim/pra/` — the loader (boot image assembly, ADT generator, payload)
 - `tools/` — packaging, flashing, log pulling, root-image surgery and the
   donor root tweaks
 - `work/` — per-session evidence: ring dumps, parsers, patch generators,
   milestone notes
-- `HANDOFF_2026-11-23e.md` — the active handoff (start here)
+- `HANDOFF_2026-11-29c.md` — the active handoff (start here)
 - `PRA-LX1_PROGRESS.md` / `PRA-LX1-noted.md` — the run diary: every boot, its
   evidence and the next step
 - `codemagic.yaml` + `tools/codemagic-port.md` — backup pipeline (manual only)
