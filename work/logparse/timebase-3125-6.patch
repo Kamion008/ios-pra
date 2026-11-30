@@ -1,0 +1,22 @@
+--- a/timesync.go
++++ b/timesync.go
+@@ -242,6 +242,20 @@
+ 	continousTime := int64(firehoseLogDeltaTime)
+ 
+ 	if timesync != nil &&
++		timesync.TimebaseNumerator == 3125 &&
++		timesync.TimebaseDenominator == 6 {
++
++		// The A5X/iOS mach timebase is 3125/6 (520.833 ns per tick).
++		// Scale both the entry time and the timesync anchor into
++		// nanoseconds before subtracting the walltime anchor.
++		continousTime *= 3125
++		continousTime /= 6
++
++		timesyncContinousTime *= 3125
++		timesyncContinousTime /= 6
++	}
++
++	if timesync != nil &&
+ 		timesync.TimebaseNumerator == 125 &&
+ 		timesync.TimebaseDenominator == 3 {
