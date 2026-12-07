@@ -383,6 +383,14 @@ jobs:
           strings -a "$kernel" | grep -F -e '-> accepted (was %u set %d)' >/dev/null
           strings -a "$kernel" | grep -F 'keyvalue %s = %u' >/dev/null
           strings -a "$kernel" | grep -F 'SWEET HID: digitizer update masks set' >/dev/null
+          # 0208 mask-only discriminator guard: 0208 removes the 0202
+          # Will/DidUpdateMask writes (child + collection) and rewrites the
+          # marker to 'SWEET HID: digitizer update masks set=0 (0208 DISABLED,
+          # cumask=%#x)' - the assert above still passes because that string
+          # CONTAINS the 0202 substring, and '0208 DISABLED' is the
+          # discriminator: it exists only when 0208 applied (a 0202-only
+          # kernel has the bare marker and none of this string).
+          strings -a "$kernel" | grep -F '0208 DISABLED' >/dev/null
           # 0203 display-power honesty guard: the power-transition notification
           # (one line per APPLIED off/on), backed by 0201's powerreq lines. If
           # 0203 is skipped no notification ever fires even though powerreq

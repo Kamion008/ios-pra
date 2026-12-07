@@ -1,0 +1,282 @@
+pra: 0209 - host-state REVERT (the second discriminator, HELD): full revert of
+0202 on the 0207 stack - back to the post-0201 state for SweetHID
+
+HOLD STATUS (read first): this patch is NOT in xnu/patches/ and must not be
+committed there while 0208 is active. 0208 and 0209 are ALTERNATIVES, not a
+sequence: CI applies every NNNN-pra-*.patch in the dir in order, and 0209's
+pre-image is the POST-0202 bytes - which 0208 has already changed - so a
+0208+0209 stack would fail 0209's apply and trip the zero-skip guard. It is
+held here (work/0209-hold/) until 0208's boot (T30) decides
+(work/0208-READOUT.md section 5):
+
+  - 0208 swipe WORKS  -> the mask was the cause; do NOT build 0209 (the
+    deliverable is the keyless re-test, taps re-tested there).
+  - 0208 swipe DEAD   -> build 0209 by the SWAP-IN below, flash it as T31.
+  - 0208 dead + 0209 dead -> 0202 is NOT the cause; the regression is
+    elsewhere (0203/0205/0207, the cmdline, or deeper).
+
+WHAT IT IS: the exact reverse of 0202 (git apply -R of
+0202-pra-hid-hoststate-contract.patch, proofs below) - removes the
+MultitouchHostStateKeys advertisement, the setElementValue accept net, the
+keyvalue log, the SurfaceDimensions publish, the child+collection
+Will/DidUpdateMask writes, and the IOHIDEventService.h HostStateEntry table.
+0201's instrumentation is KEPT (the refusal log '-> unsupported', the
+powerreq lines, the display-integrated mark - all verified present in the
+post-0201 state this revert produces).
+
+WHY: 0202 bundles the update masks WITH the advertisement/accept-net/
+SurfaceDimensions. 0208 (mask-only) discriminates the mask; a dead swipe
+after 0208 does NOT exonerate the mask+advertisement COMBINATION
+(work/0208-READOUT.md section 3). 0209 is the complement: if 0202 as a
+whole is the regression, reverting all of it restores the swipe.
+
+BASE SAFETY (verified 2026-12-08): the pre-image is the post-0202 state of
+BOTH files, which equals the post-0207 state - 0203 touches
+SweetFramebuffer.cpp, 0204 lock_ticket.c, 0205 bsd/dev/pra_touch.c, 0207
+SweetFramebuffer.cpp; none touches SweetHID.cpp or IOHIDEventService.h (the
+only patches ever touching the header are 0058, 0201, 0202). Round-trip
+proofs, all git apply / cmp rc=0 on a fresh post-0202 tree:
+  1. post-0202 tree + 0209 == work/0202/SweetHID-pre0202.cpp byte-identical
+     (the recorded post-0201 base; the header revert is the exact inverse of
+     0202's header hunk).
+  2. (post-0202 tree + 0209) + 0202 == work/0202/SweetHID-post0202.cpp and
+     work/0202/IOHIDEventService-post0202.h, both byte-identical.
+  3. git apply --check and patch -p1 --fuzz=0 --dry-run both pass; the
+     negative control (the unpatched donor tree) is refused with
+     "patch does not apply".
+
+MARKERS: 0209 adds NO new format strings (a pure revert). It REMOVES the
+four 0202 markers ('hoststate keys published',
+'-> accepted (was %u set %d)', 'keyvalue %s = %u', 'SWEET HID: digitizer
+update masks set') and - since it replaces 0208 - the '0208 DISABLED'
+marker. Its CI guard is therefore an ABSENCE guard (SWAP-IN step 3). The
+0201 asserts stay green: 'setElementValue page 0x%x' and
+'digitizer events marked display-integrated' are present in the post-0201
+state (verified in work/0202/SweetHID-pre0202.cpp), and 'SWEET FB: powerreq'
+lives in SweetFramebuffer.cpp, which 0209 does not touch.
+
+SWAP-IN PROCEDURE (only if 0208's swipe is dead):
+ 1. Move xnu/patches/0208-pra-hid-mask-disable.patch OUT of the patch dir
+    (e.g. to work/0208-hold/ - keep it for the record).
+ 2. Move this file to xnu/patches/0209-pra-hoststate-revert.patch (the name
+    matches the skip-guard regex, so it is auto-covered).
+ 3. Edit .github/workflows/xnu.yml: the five 0202/0208 marker asserts
+    ('hoststate keys published', '-> accepted (was %u set %d)',
+    'keyvalue %s = %u', 'SWEET HID: digitizer update masks set',
+    '0208 DISABLED') must become ABSENCE asserts, e.g.
+      ! strings -a "$kernel" | grep -F 'hoststate keys published' >/dev/null
+    or the Verify step fails a GREEN 0209 build. Keep the 0201 asserts.
+ 4. Commit (pra: ...), push master; the zero-skip guard covers 0209
+    automatically. Package/flash exactly like 0208: the 532 B T23 cmdline
+    verbatim (HANDOFF_2026-12-07.md section 7.6), PRA_DRAM_MB=1024 (the 1408
+    default panics - T28). Record the T31 row in work/boots.md BEFORE
+    flashing.
+--- a/iokit/Kernel/arm/hid/IOHIDEventService.h
++++ b/iokit/Kernel/arm/hid/IOHIDEventService.h
+--- a/iokit/Kernel/arm/hid/IOHIDEventService.h
++++ b/iokit/Kernel/arm/hid/IOHIDEventService.h
+@@ -70,16 +70,6 @@ protected:
+ 	IOCommandGate *         _hidGate;
+ 	IOLock *                _clientLock;
+ 	OSArray *               _clients;	/* IOHIDEventServiceClient per open client */
+-
+-	/* 0202: host-state element writes accepted from backboardd (private
+-	 * digitizer-page usages beyond the public table). Stored and logged;
+-	 * the advertised MultitouchHostStateKeys property is the contract,
+-	 * this table is the net. Zeroed allocation = nothing set yet. */
+-	struct HostStateEntry {
+-		UInt32 page, usage, value;
+-		bool   set;
+-	};
+-	HostStateEntry          _hostState[8];
+ };
+ 
+ #endif /* _IOKIT_HID_IOHIDEVENTSERVICE_H */
+--- a/iokit/Kernel/arm/hid/SweetHID.cpp
++++ b/iokit/Kernel/arm/hid/SweetHID.cpp
+@@ -246,49 +246,12 @@ IOReturn
+ IOHIDEventService::setElementValue(UInt32 usagePage, UInt32 usage, UInt32 value)
+ {
+ 	/*
+-	 * 0202: the host-state contract. backboardd's
+-	 * BKHIDUIHostStateDigitizerServiceWrapper pushes host state to services
+-	 * that advertise MultitouchHostStateKeys; the writes land here as
+-	 * private digitizer-page usages (the public report-descriptor table
+-	 * this tree knows ends at 0x55, and we parse no descriptors). Accept
+-	 * those: store, log the transition, return success. Everything else
+-	 * keeps the 0201 refusal - we do not claim capabilities we lack.
+-	 * T22 (ring65) showed ZERO setElementValue calls while we advertised
+-	 * nothing; the accept net is bounded so the next ring names exactly
+-	 * which (page, usage) pairs the advertisement pulls in.
+-	 */
+-	if (usagePage == kHIDPage_Digitizer && usage > 0x55) {
+-		const unsigned n = sizeof(_hostState) / sizeof(_hostState[0]);
+-		unsigned i;
+-		for (i = 0; i < n; i++) {
+-			if (_hostState[i].set && _hostState[i].page == usagePage &&
+-			    _hostState[i].usage == usage) {
+-				break;
+-			}
+-		}
+-		if (i == n) {
+-			for (i = 0; i < n; i++) {
+-				if (!_hostState[i].set) {
+-					break;
+-				}
+-			}
+-		}
+-		if (i < n) {
+-			UInt32 old = _hostState[i].value;
+-			bool was = _hostState[i].set;
+-			_hostState[i].page = usagePage;
+-			_hostState[i].usage = usage;
+-			_hostState[i].value = value;
+-			_hostState[i].set = true;
+-			IOLog("SWEET HID: %s setElementValue page 0x%x usage 0x%x value 0x%x -> accepted (was %u set %d)\n",
+-			    getName(), (unsigned)usagePage, (unsigned)usage, (unsigned)value,
+-			    (unsigned)old, (int)was);
+-			return kIOReturnSuccess;
+-		}
+-	}
+-	/*
+-	 * 0201: a silent refusal cannot be told from "never asked", so the
+-	 * request is logged (and the refusal kept).
++	 * 0201: backboardd's host-state machinery
++	 * (BKHIDUIHostStateDigitizerServiceWrapper) configures the digitizer
++	 * through setElementValue:forUsagePage:usage:. It is refused here, but
++	 * a silent refusal cannot be told from "never asked", so the request is
++	 * logged (and the refusal kept) - that single line decides whether
++	 * 0202's host-state contract is the right lever at all.
+ 	 */
+ 	IOLog("SWEET HID: %s setElementValue page 0x%x usage 0x%x value 0x%x -> unsupported\n",
+ 	    getName(), (unsigned)usagePage, (unsigned)usage, (unsigned)value);
+@@ -317,33 +280,6 @@ IOHIDEventService::setProperties(OSObject *properties)
+ 					IOLog("SWEET HID: %s setProperties key %s\n", getName(),
+ 					    key->getCStringNoCopy());
+ 					n++;
+-					/*
+-					 * 0202: honour the advertised host-state keys on
+-					 * the exercised channel (T22 ring65: 40 property
+-					 * pushes, 0 element writes). Store as a read-back
+-					 * property and log the value. TouchDetectionMode
+-					 * (the most-pushed key, x16) gets its value logged
+-					 * too - it was invisible before.
+-					 */
+-					bool hs = key->isEqualTo("ScreenOn") ||
+-					    key->isEqualTo("DigitizerSurfaceCovered") ||
+-					    key->isEqualTo("PocketTouchesExpected");
+-					if (hs || key->isEqualTo("TouchDetectionMode")) {
+-						OSObject *v = dict->getObject(key);
+-						unsigned uv = 0;
+-						OSBoolean *bv = OSDynamicCast(OSBoolean, v);
+-						OSNumber *nv = OSDynamicCast(OSNumber, v);
+-						if (bv != NULL) {
+-							uv = bv->isTrue() ? 1 : 0;
+-						} else if (nv != NULL) {
+-							uv = (unsigned)nv->unsigned32BitValue();
+-						}
+-						if (hs && v != NULL) {
+-							setProperty(key, v);
+-						}
+-						IOLog("SWEET HID: %s keyvalue %s = %u\n", getName(),
+-						    key->getCStringNoCopy(), uv);
+-					}
+ 				}
+ 			}
+ 			it->release();
+@@ -720,46 +656,6 @@ SweetHIDTouch::start(IOService *provider)
+ 	setProperty("DisplayIntegrated", kOSBooleanTrue);
+ 	setProperty("SurfaceWidth", (unsigned long long)((unsigned)surfaceWmm << 16), 32);	/* mm, 16.16 */
+ 	setProperty("SurfaceHeight", (unsigned long long)((unsigned)surfaceHmm << 16), 32);
+-	/*
+-	 * 0202: advertise the host-state contract. backboardd only pushes host
+-	 * state to services that publish MultitouchHostStateKeys (T22 ring65:
+-	 * zero element writes while we advertised nothing). Publish exactly
+-	 * the keys we honour: ScreenOn (stored; 0203 ties it to display power),
+-	 * DigitizerSurfaceCovered and PocketTouchesExpected (stored, default
+-	 * NO - this port has no proximity/ALS sensor). WakeOnTapEnabled is NOT
+-	 * advertised: it implies a tap-to-wake delivery path we do not have
+-	 * yet (0203). SurfaceDimensions is the IOHIDFamily-documented surface
+-	 * description (mm, 16.16) next to the two raw numbers.
+-	 */
+-	static const char *const kHostStateKeys[] = {
+-		"ScreenOn", "DigitizerSurfaceCovered", "PocketTouchesExpected"
+-	};
+-	OSArray *hskeys = OSArray::withCapacity(3);
+-	if (hskeys != NULL) {
+-		for (unsigned i = 0; i < 3; i++) {
+-			OSString *s = OSString::withCString(kHostStateKeys[i]);
+-			if (s != NULL) {
+-				hskeys->setObject(s);
+-				s->release();
+-			}
+-		}
+-		setProperty("MultitouchHostStateKeys", hskeys);
+-		hskeys->release();
+-	}
+-	OSDictionary *sdims = OSDictionary::withCapacity(2);
+-	if (sdims != NULL) {
+-		OSNumber *w = OSNumber::withNumber((unsigned long long)((unsigned)surfaceWmm << 16), 32);
+-		OSNumber *h = OSNumber::withNumber((unsigned long long)((unsigned)surfaceHmm << 16), 32);
+-		if (w != NULL && h != NULL) {
+-			sdims->setObject(kIOHIDWidthKey, w);
+-			sdims->setObject(kIOHIDHeightKey, h);
+-			setProperty(kIOHIDSurfaceDimensionsKey, sdims);
+-		}
+-		OSSafeReleaseNULL(w);
+-		OSSafeReleaseNULL(h);
+-		sdims->release();
+-	}
+-	IOLog("SWEET HID: hoststate keys published (ScreenOn DigitizerSurfaceCovered PocketTouchesExpected)\n");
+ 	gSweetTouch = this;
+ 	registerService();
+ 	/*
+@@ -836,7 +732,6 @@ SweetHIDTouch::touch(int finger, bool down, int x, int y)
+ 	}
+ 
+ 	UInt32 cmask = 0;
+-	UInt32 cumask = 0;	/* 0202: union of the child update masks */
+ 	for (int i = 0; i < SWEET_TOUCH_FINGERS; i++) {
+ 		bool d = (i == finger) ? down : fDown[i];
+ 		if (i != finger && !d) {
+@@ -866,20 +761,6 @@ SweetHIDTouch::touch(int finger, bool down, int x, int y)
+ 		child->setIntegerValue(kIOHIDEventFieldDigitizerTouch, d);
+ 		child->setIntegerValue(kIOHIDEventFieldDigitizerEventMask, mask);
+ 		child->setIntegerValue(kIOHIDEventFieldDigitizerIsDisplayIntegrated, TRUE);
+-		/*
+-		 * 0202: backboardd ignores "subevent with nonzero didUpdateMask
+-		 * (on parent event with zero didUpdateMask)" (@0xcd925 in the
+-		 * T21-era binary): the collection's mask must be nonzero whenever
+-		 * a child's is. Set Will/DidUpdateMask from the fields actually
+-		 * written here (synchronous, so will == did).
+-		 */
+-		UInt32 umask = kIOHIDDigitizerEventUpdateXMask | kIOHIDDigitizerEventUpdateYMask |
+-		    kIOHIDDigitizerEventUpdateTouchMask | kIOHIDDigitizerEventUpdateRangeMask |
+-		    kIOHIDDigitizerEventUpdateEventMaskMask | kIOHIDDigitizerEventUpdateIdentityMask |
+-		    kIOHIDDigitizerEventUpdateIndexMask | kIOHIDDigitizerEventUpdateIsDisplayIntegratedMask;
+-		child->setIntegerValue(kIOHIDEventFieldDigitizerWillUpdateMask, umask);
+-		child->setIntegerValue(kIOHIDEventFieldDigitizerDidUpdateMask, umask);
+-		cumask |= umask;
+ 		collection->appendChild(child);
+ 		child->release();
+ 		cmask |= mask;
+@@ -896,19 +777,6 @@ SweetHIDTouch::touch(int finger, bool down, int x, int y)
+ 	collection->setIntegerValue(kIOHIDEventFieldDigitizerTouch, any);
+ 	collection->setIntegerValue(kIOHIDEventFieldDigitizerEventMask, cmask);
+ 	collection->setIntegerValue(kIOHIDEventFieldDigitizerButtonMask, any ? 1 : 0);
+-	/* 0202: the parent's update mask = its own fields | every child's, so
+-	 * it is nonzero whenever any child's is (the @0xcd925 check). */
+-	cumask |= kIOHIDDigitizerEventUpdateCollectionMask | kIOHIDDigitizerEventUpdateXMask |
+-	    kIOHIDDigitizerEventUpdateYMask | kIOHIDDigitizerEventUpdateRangeMask |
+-	    kIOHIDDigitizerEventUpdateTouchMask | kIOHIDDigitizerEventUpdateEventMaskMask |
+-	    kIOHIDDigitizerEventUpdateButtonMaskMask | kIOHIDDigitizerEventUpdateIsDisplayIntegratedMask;
+-	collection->setIntegerValue(kIOHIDEventFieldDigitizerWillUpdateMask, cumask);
+-	collection->setIntegerValue(kIOHIDEventFieldDigitizerDidUpdateMask, cumask);
+-	static bool updMasksLogged;
+-	if (!updMasksLogged) {
+-		updMasksLogged = true;
+-		IOLog("SWEET HID: digitizer update masks set\n");
+-	}
+ 	IOLockUnlock(fLock);
+ 
+ 	if (was != down) {
