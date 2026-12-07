@@ -31,13 +31,15 @@ VERIFIED facts; UNKNOWN = not established.
    10472736 / 10449456 / 6927480 B — byte-identical sizes to the 11-30
    harvest's 0x34–0x38. So 0x34–0x38 were fully written by the last boot
    before that harvest = **T21c**. VERIFIED.
-4. **Ring cmp**: `cmp ring66.raw ring67.raw` first differs at byte 4194886 and
-   `cmp ring66.raw ring68.raw` at 4194885 — both **inside the 98-byte dd
-   status text** at the tail (ring content = first 4,194,816 B). So ring67
-   (pulled 11-23 19:45 UTC, the T24 panic window) and ring68 (pulled 11-28
-   15:40 UTC) carry **zero new ring bytes**: T24 wrote nothing (panic before
-   any flush) and no boot occurred between 11-23 19:45 UTC and 11-28 15:40
-   UTC. VERIFIED.
+4. **Ring cmp**: `cmp -n 4194816 work/ring66.raw work/ring67.raw` and
+   `… ring68.raw` both return **rc=0** — the 4,194,816-byte ring CONTENT is
+   byte-identical across ring66 (T23), ring67 (pulled 11-23 19:45 UTC, the
+   T24 panic window) and ring68 (pulled 11-28 15:40 UTC). `cmp -l` confirms
+   every differing byte position (4194886, 4194896, 4194897, 4194902, …) is
+   ≥ 4194886 — inside the 98-byte dd status text at the tail. So T24 wrote
+   zero ring bytes (panic before any flush) and no boot occurred between
+   11-23 19:45 UTC and 11-28 15:40 UTC. VERIFIED (2026-12-07 re-run:
+   `cmp -n` rc=0 is the whole-content proof, not just the first difference).
 5. **Decode**: `uparse` rebuilt per `work/logparse/README.md` (module cache
    copy + `timebase-3125-6.patch` — note the patch needs `-p1`, the README's
    `-p0` is wrong, fixed) against a logarchive dir of symlinks
@@ -45,8 +47,13 @@ VERIFIED facts; UNKNOWN = not established.
    re-extracted this session with `work/extract-tree.py`, 445 files /
    148,560,010 B). Anchors: T27 (0x40) = **232,360 records, 0 unresolved,
    367 drops, uptime span 0.008–884.001 s, buckets 720:69 830:79 840:50
-   850:28 860:91 870:48 880:2** — every number matches
-   `HANDOFF_2026-11-30.md` §1/§2 exactly. VERIFIED.
+   850:28 860:91 870:48 880:2** — the windows match
+   `HANDOFF_2026-11-30.md` §1/§2 and the bucket list matches its §5 item 2
+   (and the session prompt's State section) exactly. Span caveat: §1's table
+   says 0–883.9 s because the analysis extract's last record is the last
+   NEEDLE-MATCHING record; the full-decode span is 0.008–884.001 s; the
+   handoff's "884.4 s" is unreconciled (0.4 s, prior-session computation —
+   the drop windows, which carry the conclusions, match to 0.01 s).
 6. **Uptime convention**: record `Time` is wall clock = epoch + BootTime +
    uptime; uptime = Time − BootTime (per-boot offsets in §7).
 
@@ -61,7 +68,7 @@ fingerprints in the traces, drop counts).
 | 38 | `9cff1565e3a141c19ac4e0523b934f2e` | 0x34–0x38 (5 files, 48.6 MB) | **T21c** | `dd8bb8c5…`, 0200 kernel (CI 45060007169) | 532 B: `a5fb_keep_on=1 sweetfb_hz=1 pratouchselftest=1 prapowerkey=900 prakeyevery=30` | **0** | 0–4209.2 s / 558 transitions | **touch worked, phone UNLOCKED into iOS** (user 11-22 19:5x–20:1x UTC); intermittent, correlated with the synthetic power pairs |
 | 39 | `141ad405c9f74051b96acf9ffee5aa7f` | 0x39 (9.2 MB) | **T22** | `bd2ad84a…`, 0201 kernel `5b3aae40…` | T21c byte-for-byte | **0** | 0–1206.6 s / 27 transitions | no user touch report recorded; ring65 = the 0201 fork ladder |
 | 40 | `3f053761342145d5872614bc2cb0888a` | 0x3a (9.6 MB) | **T23** | `383dd8d9…`, 0202 kernel `f4a5fb83…` | T21c byte-for-byte | **2863** | 0–1089.5 s / 183 transitions | "touch worked exactly as last time — only after a power-button press" (user 11-23) |
-| 41 | `754f541f5d2d46398ac6dc7859812658` | 0x3b–0x3d (3 files, 24.8 MB) | **ring70 boot — UNDOCUMENTED** (image not recorded) | 0203 kernel fingerprint (`power change notified` ×3; 0204 indistinguishable) | trace+ring boot-args: `sweetfb_hz=1 … pratouch=1 pratouchreset=1 pratouchdbg=1 pratouchselftest=1`, **no keep_on, no prapmk, no prapowerkey/prakeyevery** | **0** | 0–1746.0 s / 9 transitions | none recorded; all 9 touches were backlight-ignored (§3) |
+| 41 | `754f541f5d2d46398ac6dc7859812658` | 0x3b–0x3d (3 files, 24.8 MB) | **ring70 boot — UNDOCUMENTED** (image not recorded) | 0203 kernel fingerprint (`power change notified` ×3; 0204 indistinguishable) | trace+ring boot-args (trace's own, at uptime 10.151 s in ring70.jsonl; ring70-full.txt:173): `sweetfb_hz=1 … pratouch=1 pratouchreset=1 pratouchdbg=1 pratouchselftest=1`, **no keep_on, no prapmk, no prapowerkey/prakeyevery** | **0** | 0–1746.0 s / 9 transitions | none recorded; all 9 touches were backlight-ignored (§3) |
 | 42 | `6c3e03a9da104c24b37d3836d406dba9` | 0x3e (6.2 MB) | **T25** | `out/pra-xnu-0205-1gb-keyless-pmk.img`, 0205 (CI 46171817761) | `sweetfb_hz=1 pratouchselftest=1 prapmk=1` | **2826** | 0–878.1 s / 189 transitions | "ok so it worked" — the REAL power button (user confirmed on phone) |
 | 43 | `612ed904a4174e018319aa54bdc0497e` | 0x3f (3.6 MB) | **T26** | `out/pra-xnu-0205-1gb-pmk-fb10.img` `b8d3caa2…`, 0205 + hz=10 | `sweetfb_hz=10 pratouchselftest=1 prapmk=1` | **2126** | 0–922.8 s / 186 transitions | "swipes not taking, laggy" (user); ring72 shows a 5-transition cluster that "moved a bit" |
 | 44 | `dbb0516275274adb8bbfaba16130b693` | 0x40 (4.4 MB) | **T27** | `out/pra-xnu-0206-1gb-fb10.img` `d8097bf1…`, 0206 (0206 patch SKIPPED in CI — T27 ≡ T26 code) | `sweetfb_hz=10 prapmk=1`, **no selftest** | **367** | 0–883.9 s / 193 transitions | lock screen reached, UI flush, bottom-edge swipes dead, **some taps reacted** (user 11-29) |
@@ -102,6 +109,26 @@ exactly. Windows = gaps > 30 s.
 - **T27** (367): 720:69 | 830:79 840:50 850:28 860:91 870:48 880:2.
   Windows: 725.32–729.42 (69), 830.61–881.02 (298).
 
+Window/gap verification (re-run 2026-12-07): largest inter-drop gaps — T23
+239.4 / 61.4 / 4.3 s, T25 226.0 / 68.3 / 19.9, T26 40.0 / 35.5 / 15.4, T27
+101.2 / 9.2 / 7.0. Only gaps > 30 s split a window, so the empty 10 s
+buckets inside a window are consistent with the window lists: T25's empty
+640–649 bucket sits inside window 587.73–693.63 (gaps around it < 20 s),
+while T26's 630→660 boundary (35.5 s) IS the window split the list shows.
+
+Counterexample hunt (2026-12-07): every 10 s bucket in the 0202+ boots with
+touches > 0 and drops == 0 was examined. No true counterexample exists:
+bucket-0 hits are the "touch registered" boot line (counter artifact); the
+selftest buckets (T23 220, ring70 230, T25 200, T26 270) fire at the queue-
+open instant — the events are enqueued before "queue notify armed" (T23:
+222.4 vs 239.1 s; T27: open 208.7 / armed 214.3 s) and no rejection of any
+kind is logged for them; the backlight-closed buckets are path-1 ignores
+exactly as the model predicts; T27's 120–200 s touches (122 transitions,
+multi-finger) predate the queue open — enq=0 at the 380.66 s stats line
+proves nothing was enqueued before then. The selftest cases are the one
+place the logs cannot distinguish "never reached the guard" from "reached
+and not dropped" — recorded as a limitation, not a counterexample.
+
 **Do the drops sit inside gesture windows or across all touch? — Across all
 touch that reaches them.** The decisive fact (VERIFIED in every boot):
 backboardd has **two mutually exclusive touch-rejection paths**, and drops
@@ -129,15 +156,27 @@ wake/sleep transition buckets. Concretely:
   enqueued; the 380 s 4-finger touch was backlight-ignored (83 ignores at
   380.7–382.3); drops only at 725.3+ (gate open after the 707.7 ActiveOn).
 - T21c: 558 transitions, 2012 backlight-ignores, **0 drops** — including
-  gate-open stretches (650–660, 890–900, 1230–1280, 1350–1390, 1470–1500 s)
-  where touches passed with no rejection at all. T22 likewise: 12 transitions
-  at 1150–1169 s passed the gate (ActiveOn at 1111.34) with **zero drops**.
+  gate-open stretches whose touch counts were verified 2026-12-07:
+  650–660 s: 10 touches, 890–900: 25, 1230–1280: 24, 1350–1390: 13,
+  1470–1500: 18 — 90 real touches, 0 ignores, 0 drops. T22 likewise:
+  12 transitions at 1154.4–1162.8 s passed the gate (ActiveOn at 1111.34)
+  with **zero drops** — and they are bottom-edge swipe attempts
+  (610,1913 edge → 385,375; 614,1908 edge → 492,571; 582,1886 edge →
+  395,572; 596,1892 edge → 538,168; + one two-finger pair), i.e. the same
+  gesture class that dies on 0202+ kernels passed clean on 0201. Whether
+  the T22 UI accepted them: no user report recorded — UNKNOWN.
 
-Drop cadence inside a window: one drop per `touch()` call at ~14 ms
-(= the 10 ms input poll + processing), i.e. one per enqueued collection —
-T27 window 1: enq 83→150 (+67) vs 69 drops; window 2: enq 152→436 (+284) vs
-298 drops (multi-finger collections carry >1 child, hence drops ≥ enq
-deltas). VERIFIED from the ENQ/TOUCH/DROP timeline correlation.
+Drop cadence inside a window: ≥1 drop per enqueued collection at ~14 ms
+(= the 10 ms input poll + processing). Single-finger collections map ≈1:1
+onto the enq deltas — T27 window 1: enq 83→150 (+67) vs 69 drops; window 2:
+enq 152→436 (+284) vs 298 drops — the +2/+14 excess is multi-finger
+collections (>1 child each), so "one drop per touch() call" is FALSE as
+stated; the correct statement is "one drop per child, ≥1 per call". The
+millisecond joins ARE verified (re-run 2026-12-07): first kernel touch →
+first drop = +9 ms (T23 634.977 `631,1919 edge` → 634.986), +2 ms (T25
+361.656 `113,78` → 361.658), +11 ms (T27 725.306 `563,1919 edge` →
+725.317). The per-call accounting itself is INFERRED (the trace does not
+log per-collection masks).
 
 ## 3. Is the guard system-gesture-observer-only? (Session-0 task 3) — NO
 
@@ -153,6 +192,11 @@ First-event times per boot (VERIFIED, decoded traces):
 | T26 | 564.3 | 683.1 | 611.0 (**pre-Siri**) |
 | T27 | 518.8 | 748.6 | 725.3 (**pre-Siri**) |
 
+Sample caveat: the ordering claim covers the 4 drop-positive boots. The 3
+drop-free boots cannot confirm or refute it (T21c did have a Siri scene at
+1498.2 with 0 drops — explained by the missing masks, not by the missing
+scene).
+
 - In **every** drop-positive boot the first drop precedes the first Siri
   scene → Siri is not required.
 - T25's first drop (361.7) precedes even the first logged systemGestures
@@ -165,7 +209,8 @@ First-event times per boot (VERIFIED, decoded traces):
   on during the Siri sessions. The real gate is the **backlight state**
   (path 1 above), not the scene.
 
-**The causal chain (VERIFIED end to end except the last step):**
+**The causal chain (steps 1/3/4 VERIFIED, step 2 bucket-level INFERRED,
+delivery-path mechanism UNKNOWN):**
 
 1. 0202 (`xnu/patches/0202-pra-hid-hoststate-contract.patch`) sets a fixed
    nonzero `umask` (X|Y|Touch|Range|EventMask|Identity|Index|IsDisplayIntegrated)
@@ -177,8 +222,8 @@ First-event times per boot (VERIFIED, decoded traces):
    past the backlight gate — on 0202+ kernels.
 3. Pre-0202 kernels (T21c 0200, T22 0201) set no masks → the guard never
    fires even with the gate open (T22's 1150–1169 s touches; T21c's five
-   gate-open stretches) → **0 drops, and T21c is the boot where the user
-   unlocked the phone with touch**.
+   gate-open stretches) → **0 drops** — and T21c is the boot where the
+   user (user report, not a log fact) unlocked the phone with touch.
 4. ring70 (0203, masks set) has 0 drops only because it had **zero gate-open
    touches** (all 9 transitions + 145 collection-events were
    backlight-ignored) — it is not a counterexample.
@@ -211,7 +256,20 @@ INFERRED, not proven.
 
 C1 (`out/pra-xnu-0207-t23cmd-green.img`) is still the right next boot, but
 the hypothesis space is now three-way, and **C1's kernel (green 0207 stack)
-contains 0202's masks** — so the guard is present in C1 exactly as in T23:
+contains 0202's masks** — so the guard is present in C1 exactly as in T23.
+VERIFIED from the image itself (2026-12-07): the gzip stream at image
+offset 0x800 decompresses to 17,141,760 B whose `SWEETXNU` payload sits at
+0x80000 with its cmdline at 0x80048 = the 532 B T23 cmdline (`a5fb_keep_on=1
+sweetfb_hz=1 ... sweetsample=SpringBoard,backboardd ... pratouchselftest=1
+prapowerkey=900 prakeyevery=30` + the 11 critical args); the 0202 marker
+strings are inside the payload (`SWEET HID: digitizer update masks set`
+@0x1c1d89, `hoststate keys published` @0x1c1cab, `MultitouchHostStateKeys`
+@0x1c1c69) together with the 0207 markers (`SWEET FB: present avg`
+@0x1c113d, `SWEET FB: panel` @0x1c105a). The green kernel on disk
+(`out/ci-green/kernel.development.pra`, `dc0c3463...`) carries both 0202
+markers under the CI-guard method, no patch 0203–0207 mentions
+`UpdateMask` (grep empty), and `.github/workflows/xnu.yml:380,385` asserts
+the 0202 markers at CI time:
 
 | C1 outcome | reading |
 |---|---|
@@ -243,3 +301,50 @@ the new UUID into §1's table.
   `work/decode-2026-12-07/analysis/{t21c,t22,t23,ring70,t25,t26,t27}.jsonl`
   + `timeline-*.txt` + `overlay-*.txt`; logarchive symlink dirs
   `/tmp/opencode/la{21c,3940,40}` (volatile — rebuild per §0.5).
+
+## 7. Review pass (2026-12-07): refutation attempt + verification battery
+
+An independent reviewer (opencode/deepseek-v4.1-flash-free#max, review
+subagent) was asked to refute §1–§5. Its environment exposed no shell, so
+its pass was document-level only; its verdicts: C1–C4 UNVERIFIABLE
+(document-coherent), C5 WEAKENED (bucket-level ecological inference), C6
+HOLDS, C7 WEAKENED ("VERIFIED end to end" overclaim), C8 WEAKENED (the
+627.65-sleep-vs-635-drops tension; "one drop per touch() call" false as
+stated), C9 UNVERIFIABLE but decision-critical — plus six note-internal
+issues (span citations, the §4 bucket-list mis-citation, the 4-of-7 sample,
+the unlabeled T21c user report, the missing ring70 boot-args anchor).
+
+Every executable item was then run by the main session; results folded
+into the sections above:
+
+1. timesync re-parse: 44 records, last-7 order + offsets confirmed (§0.1).
+2. `cmp -n 4194816` ring66 vs ring67 and ring68: **rc=0** — full ring
+   content identical; `cmp -l` shows all diffs ≥ byte 4194886 (dd tail)
+   (§0.4). The reviewer's "first-diff proves nothing" objection is thereby
+   met with whole-content proof.
+3. harvest-2026-11-23 sizes vs 0x34–0x38: all five MATCH; the 11-23 harvest
+   contains zero 0x39/0x3a files (§0.3).
+4. Drop counts recomputed from the analysis extracts: 2863 / 2826 / 2126 /
+   367 exact; bucket sums and window/gap consistency checked, including the
+   T25 640-gap (inside a window, gaps < 20 s) and the T26 630→660 split
+   (35.5 s > 30 s) (§2).
+5. Touch→drop joins at the millisecond: +9 / +2 / +11 ms (§2).
+6. T21c gate-open stretches counted: 90 touches, 0 ignores, 0 drops; T22's
+   12 passers identified as bottom-edge swipe attempts (§2).
+7. Counterexample hunt over every zero-drop touch bucket in the 0202+ boots:
+   none found; the selftest-at-queue-open limitation recorded (§2).
+8. **C9 verified from the image**: gzip@0x800 → 17,141,760 B blob;
+   SWEETXNU @0x80000; cmdline @0x80048 = the 532 B T23 cmdline; 0202
+   markers @0x1c1d89/0x1c1cab/0x1c1c69 and 0207 markers @0x1c113d/0x1c105a
+   inside the payload; green kernel `dc0c3463…` on disk carries the 0202
+   markers; no 0203–0207 patch touches UpdateMask; xnu.yml:380,385 asserts
+   them at CI time (§5).
+
+What remains genuinely open after the review: (a) whether the guard's path
+is the only delivery path or a secondary one (UNKNOWN — needs disassembly
+or the 0208 experiment); (b) the selftest-at-queue-open fate (§2 limitation);
+(c) the T23 627.65-fade-vs-635-drops gate timing — the backlight-gate model
+explains every bucket, but the exact backboardd predicate is not visible in
+the logs (the 635 window proves the gate was open while digitizerEnabled
+was NO — since 627.66 — which rules digitizerEnabled out as the gate and
+leaves the backlight/fade state as the best fit).
