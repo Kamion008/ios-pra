@@ -26,7 +26,9 @@ Apply the patch (the module cache tree is read-only):
 
 ```sh
 cd /tmp/opencode/go-unifiedlogs
-patch -p0 < /home/kamion008/Ai/ios/ios-pra/work/logparse/timebase-3125-6.patch
+patch -p1 < /home/kamion008/Ai/ios/ios-pra/work/logparse/timebase-3125-6.patch
+# (the patch carries a/ b/ prefixes -> -p1; an older revision of this README
+#  said -p0 and failed with "can't find file to patch")
 cd /home/kamion008/Ai/ios/ios-pra/work/logparse
 go mod edit -replace github.com/Velocidex/go-macos-unifiedlogs=/tmp/opencode/go-unifiedlogs
 GOFLAGS=-mod=mod go build -o /tmp/opencode/uparse .
