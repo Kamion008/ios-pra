@@ -37,8 +37,10 @@ VERIFIED facts; UNKNOWN = not established.
    T24 panic window) and ring68 (pulled 11-28 15:40 UTC). `cmp -l` confirms
    every differing byte position (4194886, 4194896, 4194897, 4194902, …) is
    ≥ 4194886 — inside the 98-byte dd status text at the tail. So T24 wrote
-   zero ring bytes (panic before any flush) and no boot occurred between
-   11-23 19:45 UTC and 11-28 15:40 UTC. VERIFIED (2026-12-07 re-run:
+   zero ring bytes (panic before any flush), and no boot LEFT EVIDENCE
+   between 11-23 19:45 UTC and 11-28 15:40 UTC — a silent panic boot would
+   be invisible to both ring and timesync, so "left evidence" is the
+   defensible claim, and it is all the mapping needs. VERIFIED (2026-12-07 re-run:
    `cmp -n` rc=0 is the whole-content proof, not just the first difference).
 5. **Decode**: `uparse` rebuilt per `work/logparse/README.md` (module cache
    copy + `timebase-3125-6.patch` — note the patch needs `-p1`, the README's
@@ -121,8 +123,9 @@ touches > 0 and drops == 0 was examined. No true counterexample exists:
 bucket-0 hits are the "touch registered" boot line (counter artifact); the
 selftest buckets (T23 220, ring70 230, T25 200, T26 270) fire at the queue-
 open instant — the events are enqueued before "queue notify armed" (T23:
-222.4 vs 239.1 s; T27: open 208.7 / armed 214.3 s) and no rejection of any
-kind is logged for them; the backlight-closed buckets are path-1 ignores
+222.4 vs 239.1 s; T25: selftest 201.33 vs armed 209.0, reviewer-verified;
+T27: open 208.7 / armed 214.3 s) and no rejection of any kind is logged
+for them; the backlight-closed buckets are path-1 ignores
 exactly as the model predicts; T27's 120–200 s touches (122 transitions,
 multi-finger) predate the queue open — enq=0 at the 380.66 s stats line
 proves nothing was enqueued before then. The selftest cases are the one
@@ -131,8 +134,9 @@ and not dropped" — recorded as a limitation, not a counterexample.
 
 **Do the drops sit inside gesture windows or across all touch? — Across all
 touch that reaches them.** The decisive fact (VERIFIED in every boot):
-backboardd has **two mutually exclusive touch-rejection paths**, and drops
-only occur on one of them:
+backboardd has **two mutually exclusive touch-rejection paths**, and in
+every bucket examined drops occur on only one of them (bucket-level
+evidence — the only mixed buckets are wake/sleep transitions):
 
 1. `ignoring touch event ((backlight dim/off))` — the whole collection is
    dropped when userland's backlight state is dim/off. Counts per boot:
@@ -147,8 +151,13 @@ wake/sleep transition buckets. Concretely:
 - T23: the 635 s window (69 drops) is a bottom-edge swipe
   (`631,1919 edge` → `499,940`, kernel line at 634.977, first drop at
   634.986 — 9 ms); the 652–840 s touches (621,1881 / 580,1883 / 1050,1762 /
-  573,1846 …) were **backlight-ignored** (idle-timer sleeps at 627.65/652.95,
-  `Backlight did complete update to state Off` at 653.21), hence no drops.
+  573,1846 …) were **backlight-ignored**: the 627.65 idle-sleep fade drove
+  the backlight factor to 0 at 646.877 (20 s watchdog 651.749, state Off
+  completed 653.208 — a 25.56 s fade; reviewer-verified from t23.jsonl),
+  and the ignores start at 652.20. The 635 s drops sit 7.3 s INTO the fade
+  while the factor was still > 0 — the gate follows the backlight factor,
+  not the BLS state label (best fit; the exact predicate is not in the
+  logs). Hence no drops for 652–840.
 - T25: the 361.66 s anomaly is a **plain tap at 113,78** (not an edge, no
   Siri, before the first systemGestures rule at 562.9) — 2 drops (down+up
   collections). The guard is gesture-agnostic.
@@ -202,8 +211,11 @@ scene).
 - T25's first drop (361.7) precedes even the first logged systemGestures
   rule (562.9) → the guard does not wait for the observer's first rule push.
 - T25's 361.66 drop is a plain mid-screen tap; T23/T27's windows contain
-  taps and swipes alike. The guard fires on **every subevent that reaches
-  it**, regardless of gesture type, position, or edge flag.
+  taps and swipes alike. The guard fires on subevents that reach it
+  regardless of position (the 113,78 mid-screen tap dropped) or edge flag
+  — not edge/Siri-specific; per-gesture-class treatment is not separately
+  measured, and "every subevent that reaches it is dropped" is bucket-level
+  evidence (§2's selftest limitation stands).
 - The HANDOFF's "Siri/system-gesture windows" reading of T27 was a temporal
   artifact: the user only swiped while the screen was on, and the screen was
   on during the Siri sessions. The real gate is the **backlight state**
@@ -219,7 +231,12 @@ delivery-path mechanism UNKNOWN):**
 2. backboardd's guard (disasm @0x10006d288 per HANDOFF §3: reads the
    subevent's `kIOHIDEventFieldDigitizerDidUpdateMask`, nonzero → log 0xCD925
    + skip) then skips **every** subevent of **every** collection that gets
-   past the backlight gate — on 0202+ kernels.
+   past the backlight gate — on 0202+ kernels. Caveat (review pass 2):
+   0202 bundles the host-state advertisement WITH the masks, so "the masks
+   made the guard fire" is not fully separated from "0202 changed which
+   path backboardd takes"; the disasm (the guard reads the subevent's
+   mask) strongly favors the masks, and 0208 is what actually
+   discriminates.
 3. Pre-0202 kernels (T21c 0200, T22 0201) set no masks → the guard never
    fires even with the gate open (T22's 1150–1169 s touches; T21c's five
    gate-open stretches) → **0 drops** — and T21c is the boot where the
@@ -254,28 +271,49 @@ INFERRED, not proven.
 
 ## 5. What this means for the one flash decision
 
-C1 (`out/pra-xnu-0207-t23cmd-green.img`) is still the right next boot, but
-the hypothesis space is now three-way, and **C1's kernel (green 0207 stack)
-contains 0202's masks** — so the guard is present in C1 exactly as in T23.
-VERIFIED from the image itself (2026-12-07): the gzip stream at image
-offset 0x800 decompresses to 17,141,760 B whose `SWEETXNU` payload sits at
-0x80000 with its cmdline at 0x80048 = the 532 B T23 cmdline (`a5fb_keep_on=1
-sweetfb_hz=1 ... sweetsample=SpringBoard,backboardd ... pratouchselftest=1
-prapowerkey=900 prakeyevery=30` + the 11 critical args); the 0202 marker
-strings are inside the payload (`SWEET HID: digitizer update masks set`
-@0x1c1d89, `hoststate keys published` @0x1c1cab, `MultitouchHostStateKeys`
-@0x1c1c69) together with the 0207 markers (`SWEET FB: present avg`
-@0x1c113d, `SWEET FB: panel` @0x1c105a). The green kernel on disk
-(`out/ci-green/kernel.development.pra`, `dc0c3463...`) carries both 0202
-markers under the CI-guard method, no patch 0203–0207 mentions
-`UpdateMask` (grep empty), and `.github/workflows/xnu.yml:380,385` asserts
-the 0202 markers at CI time:
+C1 (`out/pra-xnu-0207-t23cmd-green.img`) is still the right next boot —
+cheap, it boots, and **C1's kernel (green 0207 stack) contains 0202's
+masks**, VERIFIED from the image itself (2026-12-07): the gzip stream at
+image offset 0x800 decompresses to 17,141,760 B whose `SWEETXNU` payload
+sits at 0x80000 with its cmdline at 0x80048 = the 532 B T23 cmdline
+(`a5fb_keep_on=1 sweetfb_hz=1 ... sweetsample=SpringBoard,backboardd ...
+pratouchselftest=1 prapowerkey=900 prakeyevery=30` + the 11 critical
+args); the 0202 marker strings are inside the payload (`SWEET HID:
+digitizer update masks set` @0x1c1d89, `hoststate keys published`
+@0x1c1cab, `MultitouchHostStateKeys` @0x1c1c69) together with the 0207
+markers (`SWEET FB: present avg` @0x1c113d, `SWEET FB: panel` @0x1c105a).
+The green kernel on disk (`out/ci-green/kernel.development.pra`,
+`dc0c3463...`) carries both 0202 markers under the CI-guard method, no
+patch 0203–0207 mentions `UpdateMask` (grep empty), and
+`.github/workflows/xnu.yml:380,385` asserts the 0202 markers at CI time.
+The A/B/pmkrep images were then checked the same way: all three carry the
+same 0202+0207 markers in the same 17,141,760 B payload — "A/B carry the
+same masks" is VERIFIED, not assumed.
+
+**But C1 is NOT a clean single-variable discriminator** (review pass 2,
+accepted). Versus T27 it changes four things at once: keep_on (absent→1),
+the kernel stack (0205/0206→0207), the present rate, and the synthetic
+key + selftest. The present-rate change is the big one: 0207 fixed the
+donor's 26 MHz timebase to PRA's 1.92 MHz (the patch comment states it:
+"sweetfb_hz=10 asked for 10 presents/s and got 0.74"), so pre-0207 hz=1
+(T23) ran at 0.0738 presents/s and hz=10 (T26/T27) at 0.738/s — while C1
+(hz=1 on 0207) runs at a real 1.0/s: **13.5× faster than T23, 1.35×
+faster than T27**. And keep_on=1 was ALSO present in T23 (the "worked
+after power press" boot), so a C1 positive cannot be attributed to keep_on
+alone, nor to the present rate alone.
+
+Pre-registered readout (interpretation fixed BEFORE the boot):
 
 | C1 outcome | reading |
 |---|---|
-| bottom-edge swipe unlocks | panel-power split (keep_on) is the swipe cause; the guard is benign for swipes (primary delivery survives) |
-| swipe dead, taps react | guard model confirmed (system-gesture path gutted by 0202 masks); panel-power is not the lever — the next move is a kernel-side mask experiment (e.g. 0208: stop setting the child DidUpdateMask, restoring T22 behavior), **not** A/B, which carry the same 0202 masks and would predictably fail the same way |
+| bottom-edge swipe unlocks | **some C1 delta fixed it** — 0207's present-rate fix is the leading alternative to keep_on. Control: A (0207 + T27 cmdline, keep_on absent, true 10/s): A positive + C1 positive → the 0207 stack is sufficient; A negative + C1 positive → keep_on (or the synthetic key) is the delta |
+| swipe dead, taps react | **consistent with** the guard model (system-gesture path gutted by the 0202 masks) — NOT confirmation; 0202 bundles host-state with the masks, so the mask-only discriminator is 0208 (stop setting the child DidUpdateMask) on the same 0207 stack. A/B carry the same masks and would predictably fail the same way |
 | swipe dead, taps dead too | guard guts everything; same 0208 conclusion, stronger |
+
+Historical correction this implies: boots.md's T26 verdict ("10 Hz present
+did not make gestures work") actually tested 0.74 presents/s, not 10/s
+— the 10 Hz premise was never tested pre-0207 (HANDOFF_2026-11-29c
+already knew T27 ran at 0.74 fps; the boots.md row overstates it).
 
 Either way the harvest readout after C1 is the same: re-harvest userdata,
 decode the new boot, count `ignoring subevent` vs the swipe window, and map
@@ -348,3 +386,24 @@ explains every bucket, but the exact backboardd predicate is not visible in
 the logs (the 635 window proves the gate was open while digitizerEnabled
 was NO — since 627.66 — which rules digitizerEnabled out as the gate and
 leaves the backlight/fade state as the best fit).
+
+### 7.1 Re-adjudication (2026-12-07, second pass)
+
+The reviewer re-adjudicated against the executed battery: C1/C2/C3/C4/C6/
+C7/C8 HOLDS (C2 with the "left evidence" wording fix — a silent panic boot
+is invisible to ring AND timesync; C7 with the 0202-bundle caveat; C8 with
+the fade timeline), C5 stays WEAKENED (the selftest-at-queue-open hole is
+real and unresolvable from logs: T25 selftest 201.33 s vs notify-armed
+209.0 s), C9's image subclaim HOLDS but its readout subclaim was REFUTED
+as a clean attribution. The refutation is verified and accepted: 0207's
+patch comment states the 26 MHz→1.92 MHz fix outright, so C1 (hz=1 on
+0207) presents at 1.0/s — 13.5× T23's 0.0738/s and 1.35× T27's
+0.738/s — and a C1 positive cannot be attributed to keep_on alone. The
+A/B/pmkrep images were checked directly (same 0202+0207 markers, same
+17,141,760 B payload) and §5's readout table replaced with the
+pre-registered version above. The reviewer's fade-timeline check (T23:
+factor 0 at 646.877 s, watchdog 651.749, Off completed 653.208 — 25.56 s
+fade; the 635 s drops sit 7.3 s into the fade) is folded into §2. The
+bottom line adopted: flash C1 (approved, cheap, contains the guard), read
+it out ONLY through the pre-registered table, and treat 0208-on-0207 as
+the mask-only discriminator if the swipe stays dead.
