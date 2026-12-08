@@ -81,6 +81,7 @@ fingerprints in the traces, drop counts).
 | 45 | `608a4413eaf54d6a84188c3a7e0e2d6e` | 0x42–0x43 (2 files, 10.7 MB) | **T29** | `out/pra-xnu-0207-t23cmd-green-1gb.img` `de98398a…`, 0207 green + 1024 MiB ADT window (`0x40000000`) | 532 B: T23 cmdline (trace record 544 chars incl. prefix; `a5fb_keep_on=1 sweetfb_hz=1 … pratouchselftest=1 prapowerkey=900 prakeyevery=30`; 11 critical args) | **1757** | 0.007–1193.174 s (scaled ×3125/6) / 99 ring touch downs | home screen NOT reached; swipes dead "as previous boots, nothing changed"; real power button unresponsive; tap reaction UNKNOWN. Guard fired; digitizerEnabled=YES throughout the drop windows (§8) |
 | 46 | `da44092a9590495cb77c551cf96a1a2f` | 0x44 (1 file, 7.9 MB) | **T30** | `out/pra-xnu-0208-t23cmd-1gb.img` `442535cb…`, 0208 mask-only + 1024 MiB ADT window (`0x40000000`) | 532 B: T23 cmdline verbatim (incl. `prapowerkey=900 prakeyevery=30`; 11 critical args) | **0** guard + **151** backlight | 0.15–1176.05 s (wall-clock, timesync boot#47) / 140 trace touch transitions (145 ring) | home screen REACHED (user, first time) BUT touch wake-gated: "worked after the power key, stopped when pressed again". Guard drops 0 (0208 applied); all 151 backlight ignores in display-OFF stretches; digitizerEnabled tracks displayState 1:1 (§9) |
 | 47 | `e6f0e6fc80974171919f2e6a01be09a7` | 0x45–0x46 (2 files, 11.7 MB) | **T31** | `out/pra-xnu-0208-1gb-keyless.img` `60209b02…`, 0208 KEYLESS + 1024 MiB window | 501 B: T23 minus `prapowerkey=900 prakeyevery=30` (11 critical args) | **0** guard + **215** backlight | 0.15–1236.24 s (wall-clock, timesync boot#48) / 14 trace transitions (20 ring) | touch DEAD (user): keyless = ZERO wake sources (LockButton 0, NotificationDeviceWake 0); gate latched @344.40, re-latch @611.10, never woken; all touches in OFF stretches (§10) |
+| 48 | `340a8013cdd644ac842ee17c88e0fddd` | 0x47 (1 file, 2.6 MB) | **T32** | `out/pra-xnu-0208-1gb-realkey.img` `1880ecc4…`, 0208 + REAL power key (`prapmk=1`) + 1024 MiB window | 510 B: T31 + `prapmk=1` (11 critical args) | **0** guard + **21** backlight | 0.15–795.05 s (wall-clock, timesync boot#49) / 32 trace transitions (54 ring) | **THE REAL KEY WORKS** (user a/b yes): press 1 → `unlockUIFromSource:Siri` wake + `Now preventing system idle sleep` → no idle re-latch to trace end → 26 delivered ON-window transitions (continuous); press 2 = the 0205 watchdog-up quirk (no toggle) (§11) |
 
 Kernel fingerprints per archive (VERIFIED, grep counts in the decoded traces):
 `powerkey arm` present in all (0200+); `marked display-integrated` from T22
@@ -705,3 +706,66 @@ is: the real power key (T32, pending user observation) as the user-controlled
 wake source, or (iii) the sensor-mode/host-state fix. The boot-time ON windows
 preceding the lock-screen render (READOUT §1 refinement) hold: no interactive
 moment ever coincided with an ON window.
+
+## 11. T32 (0208 + real power key, 2026-12-08): the real key wakes — via the Siri path, with idle-sleep prevention
+
+### 11.1 Provenance and decode
+
+- Harvest: **the new selective tool's first live run** — `work/diag-2026-12-08-t32`
+  (522 files / 562,814,882 B; 565,030,912 B of device reads in 75.6 s =
+  25.99× less than the 14.7 GB pull; manifest sha `9c4a7a32…`; NO full-pull
+  tax, NO raw image). T32 = **0x47** (2,649,672 B).
+- Decode: **77,638 records**, 5,566 needle-kept → `analysis/t32-analysis.jsonl`
+  (1.4 MB). T32 = boot#49 `340a8013cdd644ac842ee17c88e0fddd`, boottime
+  30,392,788,000 ns, timebase 3125/6; span 0.15–795.05 s (~13.3 min).
+
+### 11.2 The wake (the decisive window)
+
+| uptime (s) | event |
+|---|---|
+| 418.74 | gate latches: `SB + boot` → `SB + backlight-off` (4108 NO/off) |
+| 577.11 | boot-time ON cycle (powerreq n=3, score 1 YES) |
+| 621.72 / 649.16 / 655.86 | OFF re-latches (powerreq n=4 OFF @654.53) |
+| **661.57** | **press 1 wake: `unlockUIFromSource:Siri (SBUIUnlockOptionsTurnOnScreenFirstKey: 1, screenWasOff:YES)` + powerreq n=5 arg=1 + `SWEET FB: display on`** |
+| 661.58 | mode → score 1 YES on; SB asserts score-0 `backlight-on, digitizerEnabled: YES` |
+| **661.71** | **`Prevent idle sleep reasons: { backlight }` / `Now preventing system idle sleep.`** |
+| 662.75 / 677.72 | NotificationDeviceWake ×2 (score 6 YES) |
+| 672.12–672.50 | the boot's ONLY backlight-ignore window (21 ignores, 0.38 s — a brief post-wake backlight dip, cause UNKNOWN) |
+| 795.05 | trace ends: **no idle re-latch in the 133 s after the wake** |
+
+Touch overlay (32 trace transitions; ring: 54 — 22 lost at the IOLog→trace
+bridge under the burst, INFERRED): selftest @285.76; **4 OFF-window
+transitions @624–625 (pre-press, delivered-but-inert — the T31 pattern)**;
+**26 ON-window transitions @661.58–791.38 (post-press, DELIVERED — continuous;
+edge swipes `604,1912 edge`, `618,756 edge`, taps included)**. Guard drops 0.
+
+### 11.3 The new mechanism detail — and what stays UNKNOWN
+
+The pmk press wake is attributed to the **Siri source**, NOT LockButton
+(T30's synthetic-key path produced `lockUIFromSource:LockButton` /
+`unlockUIFromSource:LockButton` / `wake source: LockButton`; T32 has ZERO
+LockButton records). It arrives with `Now preventing system idle sleep` —
+which is why T30's ~60 s idle re-latch did NOT happen here (the display held
+on → touch ran continuously → the user's "continuous" report). A Siri scene
+did flash @713.76–714.23 (registered + invalidated in 0.47 s — no
+network/mic, Siri cannot function). WHY the Siri attribution (press-hold
+duration → the assistant path? the pmk injection shape vs the synthetic one?)
+is **UNKNOWN** — the effect is confirmed (wake + digitizer on + idle-sleep
+prevention + 26 delivered transitions + user report).
+
+The 0205 hold/watchdog-up quirk (T27 precedent): press 2 logged hold flags
+0x20/0x10 (ignored) + a watchdog-injected up, and produced NO powerreq — a
+held press's release may not complete the toggle. Short presses toggle
+cleanly. Known, not fixed here (one variable per boot).
+
+### 11.4 Reading
+
+**The real power key is a working, user-controlled wake source.** The wake
+gate is no longer a blocker: touch works continuously after a physical press
+(T30 reached home via the same wake class; T32's 26 delivered transitions
+include edge swipes — delivery confirmed, home not re-reported). What remains
+is a known limitation: **no tap-to-wake** (the (iii) host-state/WakeOn*
+handshake is still dead — it is the only path to wake-without-a-key) and the
+0205 hold quirk. Per the operator, the workstream pivots to performance:
+T33 = the GPU selftest boot (work/GPU-BRINGUP-PLAN.md §3), `sweetfb_hz` 1→60
+queued behind it (work/PERF-BACKLOG.md).
