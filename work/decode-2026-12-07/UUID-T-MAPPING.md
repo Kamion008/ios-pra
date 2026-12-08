@@ -5,7 +5,8 @@ read-only on the phone (device found in TWRP, `adb recovery`, untouched).
 Everything below is recomputed from the 2026-11-30 userdata harvest
 (sha256 `08f6b6c028c46715f6a841bf5243db7d39980be9106c8029e16b048c1d30165a`,
 re-verified this session) — the handoff's §4 drop table is reproduced exactly,
-and its open questions are answered.
+and its open questions are answered. **Addendum (same day, later): §8 adds the
+T29 (C1-1gb) decode and the extra 0x41 boot; §1/§2 are updated accordingly.**
 
 Labels: VERIFIED = file:line/command in this note; INFERRED = reasoning from
 VERIFIED facts; UNKNOWN = not established.
@@ -57,7 +58,9 @@ VERIFIED facts; UNKNOWN = not established.
    handoff's "884.4 s" is unreconciled (0.4 s, prior-session computation —
    the drop windows, which carry the conclusions, match to 0.01 s).
 6. **Uptime convention**: record `Time` is wall clock = epoch + BootTime +
-   uptime; uptime = Time − BootTime (per-boot offsets in §7).
+   uptime; uptime = Time − BootTime (per-boot offsets in §7). **T29 is the
+   exception**: its timesync record died with the deleted 14.7 GB raw userdata,
+   so the decoder prints raw mach ticks; scale by 3125/6 (§8.1).
 
 ## 1. The mapping table (Session-0 task 1)
 
@@ -74,6 +77,8 @@ fingerprints in the traces, drop counts).
 | 42 | `6c3e03a9da104c24b37d3836d406dba9` | 0x3e (6.2 MB) | **T25** | `out/pra-xnu-0205-1gb-keyless-pmk.img`, 0205 (CI 46171817761) | `sweetfb_hz=1 pratouchselftest=1 prapmk=1` | **2826** | 0–878.1 s / 189 transitions | "ok so it worked" — the REAL power button (user confirmed on phone) |
 | 43 | `612ed904a4174e018319aa54bdc0497e` | 0x3f (3.6 MB) | **T26** | `out/pra-xnu-0205-1gb-pmk-fb10.img` `b8d3caa2…`, 0205 + hz=10 | `sweetfb_hz=10 pratouchselftest=1 prapmk=1` | **2126** | 0–922.8 s / 186 transitions | "swipes not taking, laggy" (user); ring72 shows a 5-transition cluster that "moved a bit" |
 | 44 | `dbb0516275274adb8bbfaba16130b693` | 0x40 (4.4 MB) | **T27** | `out/pra-xnu-0206-1gb-fb10.img` `d8097bf1…`, 0206 (0206 patch SKIPPED in CI — T27 ≡ T26 code) | `sweetfb_hz=10 prapmk=1`, **no selftest** | **367** | 0–883.9 s / 193 transitions | lock screen reached, UI flush, bottom-edge swipes dead, **some taps reacted** (user 11-29) |
+| 44b | `938ee6c0b7894d86a6522187fec07e26` | 0x41 (93 KB) | **extra T27-image boot — provenance UNKNOWN** | 0206/T27 image (INFERRED: cmdline byte-identical to ring73/T27) | 477 B, byte-identical to T27: `sweetfb_hz=10 … prapmk=1`, **no selftest** | **0** | 0.007–212.296 s / zero touch reports | stalled before touch: `exec SpringBoard` 70.45 s, `exec backboardd` 84.95 s, xpcproxy `exit(78)` loop (48 init failures); date/trigger UNKNOWN; **NOT C1** (C1's 532 B cmdline is only in 0x42–0x43; §8.5) |
+| 45 | `608a4413eaf54d6a84188c3a7e0e2d6e` | 0x42–0x43 (2 files, 10.7 MB) | **T29** | `out/pra-xnu-0207-t23cmd-green-1gb.img` `de98398a…`, 0207 green + 1024 MiB ADT window (`0x40000000`) | 532 B: T23 cmdline (trace record 544 chars incl. prefix; `a5fb_keep_on=1 sweetfb_hz=1 … pratouchselftest=1 prapowerkey=900 prakeyevery=30`; 11 critical args) | **1757** | 0.007–1193.174 s (scaled ×3125/6) / 99 ring touch downs | home screen NOT reached; swipes dead "as previous boots, nothing changed"; real power button unresponsive; tap reaction UNKNOWN. Guard fired; digitizerEnabled=YES throughout the drop windows (§8) |
 
 Kernel fingerprints per archive (VERIFIED, grep counts in the decoded traces):
 `powerkey arm` present in all (0200+); `marked display-integrated` from T22
@@ -110,6 +115,14 @@ exactly. Windows = gaps > 30 s.
   Windows: 610.97–631.40 (267), 666.90–745.35 (835), 785.35–912.97 (1024).
 - **T27** (367): 720:69 | 830:79 840:50 850:28 860:91 870:48 880:2.
   Windows: 725.32–729.42 (69), 830.61–881.02 (298).
+- **T29** (1757): 900:115 910:144 920:94 930:93 940:111 950:59 |
+  1020:68 1030:63 1040:61 1050:361 1060:159 1070:288 |
+  1140:6 1150:24 1160:28 1170:19 1180:64.
+  Windows: 906.47–959.74 (616), 1026.81–1079.24 (1000),
+  1144.35–1188.11 (141). Ignores (611): 703.68–707.86 (61),
+  960.85–1016.92 (255), 1081.41–1091.59 (236), 1127.93–1133.69 (59).
+  Times scaled ×3125/6; the display/digitizer timeline and the ring join
+  are §8.
 
 Window/gap verification (re-run 2026-12-07): largest inter-drop gaps — T23
 239.4 / 61.4 / 4.3 s, T25 226.0 / 68.3 / 19.9, T26 40.0 / 35.5 / 15.4, T27
@@ -200,8 +213,9 @@ First-event times per boot (VERIFIED, decoded traces):
 | T25 | 562.9 | 659.1 | 361.7 (**pre-SG, pre-Siri**) |
 | T26 | 564.3 | 683.1 | 611.0 (**pre-Siri**) |
 | T27 | 518.8 | 748.6 | 725.3 (**pre-Siri**) |
+| T29 | 601.3 | 922.5 | 906.5 (**pre-Siri**) |
 
-Sample caveat: the ordering claim covers the 4 drop-positive boots. The 3
+Sample caveat: the ordering claim covers the 5 drop-positive boots. The 3
 drop-free boots cannot confirm or refute it (T21c did have a Siri scene at
 1498.2 with 0 drops — explained by the missing masks, not by the missing
 scene).
@@ -216,6 +230,12 @@ scene).
   — not edge/Siri-specific; per-gesture-class treatment is not separately
   measured, and "every subevent that reaches it is dropped" is bucket-level
   evidence (§2's selftest limitation stands).
+- T29 sharpens this: first systemGestures-Main rule 601.3 s, first
+  SiriHostedScene 922.5 s (95 records, 2 of which also name
+  systemGestures-Main; last 1151.1 s), first drop 906.5 s —
+  16 s **before** the Siri scene existed, and the D1/D3 windows contain
+  mid-screen taps/drags (§8.4), so the guard is still not Siri- or
+  edge-gated.
 - The HANDOFF's "Siri/system-gesture windows" reading of T27 was a temporal
   artifact: the user only swiped while the screen was on, and the screen was
   on during the Siri sessions. The real gate is the **backlight state**
@@ -335,6 +355,8 @@ the new UUID into §1's table.
   <offset_s>` — merged timelines / touch-vs-drop-vs-ignore overlays.
 - Boot offsets (ns): T21c 30400195000, T22 30386136000, T23 30398031000,
   ring70 30389410000, T25 30386518000, T26 30392034000, T27 30380591000.
+  **T29: no timesync → offset 0 and scale ×3125/6 (§8.1)**; full decode
+  `analysis/t29.jsonl` (not committed).
 - Derived artifacts (NOT committed, on disk):
   `work/decode-2026-12-07/analysis/{t21c,t22,t23,ring70,t25,t26,t27}.jsonl`
   + `timeline-*.txt` + `overlay-*.txt`; logarchive symlink dirs
@@ -407,3 +429,141 @@ fade; the 635 s drops sit 7.3 s into the fade) is folded into §2. The
 bottom line adopted: flash C1 (approved, cheap, contains the guard), read
 it out ONLY through the pre-registered table, and treat 0208-on-0207 as
 the mask-only discriminator if the swipe stays dead.
+
+## 8. T29 (C1-1gb, 2026-12-07): the guard fires with the display on and the digitizer enabled
+
+### 8.1 Provenance, decode, and the missing timesync
+
+- Harvest `work/harvest-2026-12-07/` (67 persist files, 372 MB; raw pull
+  14.7 GB userdata, sha `1415c08a…`, deleted after the tracev3 extraction —
+  the raw is regenerable by re-pull, the payload is kept).
+- Full decode `work/decode-2026-12-07/analysis/t29.jsonl`: **772,515 records**
+  = **769,970 T29** (`608A4413EAF54D6A84188C3A7E0E2D6E`; 0x42 = 750,819,
+  0x43 = 19,151) + **2,545 UNKNOWN** (`938EE6C0…`, 0x41 only). VERIFIED
+  (per-UUID count over the whole file).
+- T29's timesync record died with the raw userdata (the restored
+  `meta/timesync` holds only `0000000000000002.timesync` = the 44 boots
+  through T27). The decoder therefore prints **raw mach ticks**; true seconds =
+  decoded × **3125/6 = 520.8333**.
+- Scale anchor (VERIFIED): T29 trace `boot-args` at raw `0.078420697` ×
+  3125/6 = **40.843750 s**, vs ring75 launchd
+  `1969-12-31 16:00:40.844109` = **40.844109 s** — diff **0.36 ms**. (Ring
+  timestamps are PST/UTC-8 on the 1970 epoch; uptime = timestamp − 16:00:00.)
+- Scaled span **0.007–1193.174 s** (raw max 2.290895…), not the 2.29 s the raw
+  field suggests.
+
+### 8.2 Drops and ignores (scaled)
+
+| path | count | windows (gap > 30 s) |
+|---|---|---|
+| `ignoring subevent with nonzero didUpdateMask` (guard) | **1757** | 906.474–959.740 (616), 1026.810–1079.240 (1000), 1144.350–1188.107 (141) |
+| `ignoring touch event ((backlight dim/off))` (path 1) | **611** | 703.677–707.86 (61), 960.85–1016.92 (255), 1081.41–1091.59 (236), 1127.93–1133.69 (59) |
+
+10 s buckets — drops: 900:115 910:144 920:94 930:93 940:111 950:59 |
+1020:68 1030:63 1040:61 1050:361 1060:159 1070:288 | 1140:6 1150:24 1160:28
+1170:19 1180:64. Ignores: 700:61 | 960:78 970:25 990:32 1000:79 1010:41 |
+1080:195 1090:41 | 1120:24 1130:35. Bucket sums equal the totals exactly
+(1757 / 611), VERIFIED.
+
+EventStatistics accounting: wake1 (900–961) 586 events vs 616 drops; wake2
+(1020–1081) 978 vs 1000; wake3 (1140–1193) 115 vs 141 — drops ≈ events
+(1.02–1.23×), consistent with §2's "≥1 drop per child, one per subevent"
+model, not one per collection.
+
+### 8.3 The gate is the display, not `digitizerEnabled`
+
+24 applied `UISensor mode changing to:` records. The ones that matter:
+
+| time | score | digitizerEnabled | displayState | source / reason |
+|---|---|---|---|---|
+| 630.551 | 4108 | NO | off | SB + pocketTouches + backlight-off |
+| 901.742 | 1 | **YES** | — | LockButton (synthetic power key at 900.204); reason `backlight-on` |
+| 903.108 | 6 | YES | — | LockButton, NotificationDeviceWake; reason `backlight-on` |
+| 960.529 | 8 | YES | on | double-click interval |
+| 960.611 | 4108 | NO | off | LockButton (key at 960.422 toggles off) |
+| 1020.788 | 1 | **YES** | — | LockButton (key at 1020.627 toggles on); reason `backlight-on` |
+| 1080.938 | 8 | YES | on | double-click interval |
+| 1080.946 | 4108 | NO | off | LockButton (key at 1080.831 toggles off) |
+| 1141.107 | 1 | **YES** | — | LockButton (key at 1141.036 toggles on); reason `backlight-on` |
+
+`displayState` is only written on the score-8/4108 rows; the actual on/off
+state comes from the `Set Blanked` / backlight-factor records: `Set Blanked:
+NO` at 904.326, factor 1 at 904.516; factor 0 at 960.611 and 1080.946; back on
+at 1020.788 and 1141.107.
+
+Every guard drop sits in a display-on stretch with **digitizerEnabled: YES**;
+every path-1 ignore sits in a display-off stretch with digitizerEnabled: NO.
+The synthetic power key (0x30 every ~60 s) is what toggles the display, and
+the drops stop/start exactly at those edges. This is the strongest form of the
+backlight-gate model so far: together with T23's drops at `digitizerEnabled:
+NO`, T29's drops at `digitizerEnabled: YES` rule that field out as the gate in
+both directions; the gate follows the display/backlight state.
+Note the first touch after wake is at 906.246 (attention-service
+`AWAttentionEvent … mask Digitizer`), 0.23 s before the first drop at 906.474.
+
+### 8.4 Ring75: the user's swipes are in every drop window
+
+Ring75 is the T29 ring (99 `touch 0 down` lines). It has 11 synthetic
+power-key down lines alternating usage 0x30 (power) and 0xe9 (volume-up)
+every ~30.104 s. The five 0x30 events match the trace's PearlEventFilter
+PowerButton times to ≤5 ms: 900.204 / 960.422 / 1020.627 / 1080.831 /
+1141.036 s. Fit `t(N) = 870.106 + 30.104·N` (N = 1…11; N = 11 → 1201.246 s).
+Interpolating ring lines between these 30 s anchors (INFERRED, ±a few s)
+gives:
+
+| trace window | ring touch downs | bottom-edge-ish | first/last ring touch |
+|---|---|---|---|
+| DROP1 906.47–959.74 | **22** | 13 | 906.65 / 959.45 |
+| DROP2 1026.81–1079.24 | **28** | 17 | 1029.00 / 1076.50 |
+| DROP3 1144.35–1188.11 | **18** | 3 | 1147.33 / 1186.43 |
+| IGN2 960.85–1016.92 (display off) | 12 | — | — |
+
+The first real touch after powerkey 1 is ring line 3410 `640,1919 edge` at
+**905.89 s**, 0.58 s before the first drop. The D2 touches are the dense
+bottom-edge drag cluster (`530,1919`, `621,1919`, `510,1919`, …); the D1 and
+D3 windows mix edge drags with mid-screen taps/drags (`466,1252`, `543,839`,
+`107,284`), and the guard drops those too.
+
+**The selftest question is resolved**: `selftest raw 2000,3000` is ring line
+975, at the touch-service open, thousands of lines before the first power key
+and outside every drop window. The drop-window touches are the user's swipes
+between the synthetic power keys, not selftest.
+
+Caveat: T29's archive is userland-only (no kernel `SWEET HID: touch` lines), so
+the join is window-level; the ring supplies coordinates and the trace supplies
+the drops. The anchor chain is VERIFIED at the 0x30 events; the intra-window
+interpolation is INFERRED.
+
+### 8.5 The extra 0x41 boot (`938EE6C0…`) is a T27-image boot, not C1
+
+- 2,545 records, 0.007–212.296 s, archive 0x41, **0 drops, 0 ignores**, zero
+  touch reports (14 `irq` stats, `reports=0` through `reads=14000`, last at
+  193.421 s).
+- Boot-args are **byte-identical to T27's ring73 boot-args** (477 chars:
+  `sweetfb_hz=10 … prapmk=1`, no `pratouchselftest`, no `a5fb_keep_on`, no
+  `prapowerkey`). So it booted the 0206/T27 image (INFERRED from the cmdline).
+  It is **not C1**: C1's 532 B T23 cmdline appears only in 0x42–0x43.
+- It reached `exec SpringBoard` at 70.450 s and `exec backboardd` at 84.946 s
+  (kernel exec lines) but has no SpringBoard/backboardd process records; 48
+  `initialization failure` + 96 `exit(78)` lines from 116.286 to 209.284 s.
+  It stalled before UI/touch.
+- Provenance (date, trigger, whether it is the user's first 12-07 attempt) is
+  UNKNOWN. The earlier "likely an earlier C1 attempt" is **refuted** by the
+  cmdline; it is an undocumented T27-image boot between T27 and T29.
+
+### 8.6 Reading
+
+- C1's outcome is the pre-registered **swipe-dead** branch of §5: the guard
+  fired (1,757 drops) and the swipes were swallowed. Whether taps reacted is
+  UNKNOWN (user did not report).
+- The timeline strengthens the gate model: drops only while the display is on;
+  when the synthetic power key turns the display off the same touches become
+  path-1 ignores; when it turns on again the guard drops again.
+  `digitizerEnabled: YES` during all three drop windows rules it out as the
+  gate.
+- The 0202 masks remain the prime suspect, but 0202 still bundles the host-state
+  advertisement with the masks. The mask-only discriminator is **0208 on the
+  0207 stack — proposed, not approved**.
+- New for the 0208 design: the drops are not confined to system gestures; D1/D3
+  contain mid-screen taps/drags that the guard also drops. 0208 must be read on
+  both edge swipes and plain taps.
