@@ -80,6 +80,7 @@ fingerprints in the traces, drop counts).
 | 44b | `938ee6c0b7894d86a6522187fec07e26` | 0x41 (93 KB) | **extra T27-image boot — provenance UNKNOWN** | 0206/T27 image (INFERRED: cmdline byte-identical to ring73/T27) | 477 B, byte-identical to T27: `sweetfb_hz=10 … prapmk=1`, **no selftest** | **0** | 0.007–212.296 s / zero touch reports | stalled before touch: `exec SpringBoard` 70.45 s, `exec backboardd` 84.95 s, xpcproxy `exit(78)` loop (48 init failures); date/trigger UNKNOWN; **NOT C1** (C1's 532 B cmdline is only in 0x42–0x43; §8.5) |
 | 45 | `608a4413eaf54d6a84188c3a7e0e2d6e` | 0x42–0x43 (2 files, 10.7 MB) | **T29** | `out/pra-xnu-0207-t23cmd-green-1gb.img` `de98398a…`, 0207 green + 1024 MiB ADT window (`0x40000000`) | 532 B: T23 cmdline (trace record 544 chars incl. prefix; `a5fb_keep_on=1 sweetfb_hz=1 … pratouchselftest=1 prapowerkey=900 prakeyevery=30`; 11 critical args) | **1757** | 0.007–1193.174 s (scaled ×3125/6) / 99 ring touch downs | home screen NOT reached; swipes dead "as previous boots, nothing changed"; real power button unresponsive; tap reaction UNKNOWN. Guard fired; digitizerEnabled=YES throughout the drop windows (§8) |
 | 46 | `da44092a9590495cb77c551cf96a1a2f` | 0x44 (1 file, 7.9 MB) | **T30** | `out/pra-xnu-0208-t23cmd-1gb.img` `442535cb…`, 0208 mask-only + 1024 MiB ADT window (`0x40000000`) | 532 B: T23 cmdline verbatim (incl. `prapowerkey=900 prakeyevery=30`; 11 critical args) | **0** guard + **151** backlight | 0.15–1176.05 s (wall-clock, timesync boot#47) / 140 trace touch transitions (145 ring) | home screen REACHED (user, first time) BUT touch wake-gated: "worked after the power key, stopped when pressed again". Guard drops 0 (0208 applied); all 151 backlight ignores in display-OFF stretches; digitizerEnabled tracks displayState 1:1 (§9) |
+| 47 | `e6f0e6fc80974171919f2e6a01be09a7` | 0x45–0x46 (2 files, 11.7 MB) | **T31** | `out/pra-xnu-0208-1gb-keyless.img` `60209b02…`, 0208 KEYLESS + 1024 MiB window | 501 B: T23 minus `prapowerkey=900 prakeyevery=30` (11 critical args) | **0** guard + **215** backlight | 0.15–1236.24 s (wall-clock, timesync boot#48) / 14 trace transitions (20 ring) | touch DEAD (user): keyless = ZERO wake sources (LockButton 0, NotificationDeviceWake 0); gate latched @344.40, re-latch @611.10, never woken; all touches in OFF stretches (§10) |
 
 Kernel fingerprints per archive (VERIFIED, grep counts in the decoded traces):
 `powerkey arm` present in all (0200+); `marked display-integrated` from T22
@@ -658,3 +659,49 @@ WakeOn* keys (0202 publishes only ScreenOn / DigitizerSurfaceCovered /
 PocketTouchesExpected), and a touch during display-off has no wake path.
 Wake sources observed WITHOUT a key: NotificationDeviceWake only (needs a
 notification; this port has no network). T31 (keyless) is the census of that.
+
+## 10. T31 (0208 keyless, 2026-12-08): the wake-source census is ZERO — the crutch is 100% mandatory
+
+### 10.1 Provenance and decode
+
+- Harvest `work/harvest-2026-12-08-t31/` (userdata.img sha `857bcbd4…`,
+  14,684,258,410 B, `harvest done` + sha in the log; raw DELETED after
+  extraction — payload kept). Extracted: Persist 70 files (T31 = **0x45**
+  10,462,224 B + **0x46** 1,268,264 B), timesync 5,408 B = **48 boots**,
+  uuidtext 449 files / 150,950,962 B (byte-identical count+size to T30's —
+  T31 added no new log strings; plausible: its log lines reuse known strings).
+- Decode: **917,398 records** (0x45+0x46), 5,930 needle-kept →
+  `analysis/t31-analysis.jsonl` (1.1 MB; streamed).
+- T31 = boot#48 `e6f0e6fc80974171919f2e6a01be09a7`, boottime 30,383,864,000 ns,
+  timebase 3125/6; uptime = Time − 30.383864; span 0.15–1236.24 s (~20.6 min).
+
+### 10.2 The census (the (iii)-design input)
+
+| readout | T31 | reading |
+|---|---|---|
+| `ignoring subevent` drops | **0** | 0208 applied (near-automatic) |
+| `ignoring touch event ((backlight dim/off))` | **215** | the user's burst, all in OFF stretches |
+| **LockButton wakes** | **0** | no synthetic key — none exists (the only 'lockbutton' hit is the SOS-config line @536.74, not a wake) |
+| **NotificationDeviceWake** | **0** | T30 had several; T31 had none — no notification woke the device |
+| mode changes | 7 (T30: 32) | a quiet boot: no keys → no toggle churn |
+
+Mode timeline: gate latched @344.40 (`SB + boot` → `SB + backlight-off`, 4108
+NO/off); boot-time ON cycle powerreq n=3 ON@525.38 → brief score-1 YES window
+525.38–611.10 → re-latch @611.10 → **no wake for the remaining 625 s**. Touch
+overlay: 14 trace transitions (ring: 20 — delta 6 = log-level, INFERRED):
+selftest @240.78 + the user's 12 @1161.34–1230.98 (swipes `571,1891 edge →
+109,501 edge`, taps `517,1302`, two-finger `1052,1860`+`1079,1858`) — **ALL
+inside the OFF stretch (611.10–end)**. The user's burst came ~550 s AFTER the
+last ON window; they never touched during one.
+
+### 10.3 Reading
+
+The pre-registered prediction (T31-KEYLESS-READOUT §1) is confirmed in full:
+**keyless = no wake source = touch dead from the first interactive moment.**
+With no keys and no notifications, the only wake paths left are userland's own
+boot-time powerreq cycles (not user-controllable) or a fix that makes TOUCH
+itself wake the device — tap-to-wake, the dead handshake (§9.4). So the choice
+is: the real power key (T32, pending user observation) as the user-controlled
+wake source, or (iii) the sensor-mode/host-state fix. The boot-time ON windows
+preceding the lock-screen render (READOUT §1 refinement) hold: no interactive
+moment ever coincided with an ON window.
