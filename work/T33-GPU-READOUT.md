@@ -1,0 +1,72 @@
+# T33 READOUT — GPU selftest boot (pre-registered 2026-12-08, BEFORE the flash)
+
+Interpretation is fixed here, before any T33 data exists. The boot: the SAME
+0208+pmk kernel as T32 (`7c108420…`, CI 47943056532), image
+`out/pra-xnu-0208-1gb-gpu-selftest.img` sha256
+`627a42057785cdab578b717db87090bee3a478f902d3597f2df3e33671eb0e63`,
+6,041,600 B, ADT dram-size `0x40000000` verified from the payload, cmdline
+558 B = the T32 510 B (0208 + `prapmk=1`, no synthetic key) PLUS
+`pragpu=1 pragpu_pa=0x31000000 pragpu_selftest=1` — all 11 critical args kept.
+Payload markers verified: 0208 ×1, 0202 ×1, 0207 ×1, 0205 `power key armed`
+×1, **`PRAGPU: registered` ×1, `PRAGPU SELFTEST: GPU not up` ×1**.
+
+T33 vs T32 = ONE variable: the GPU driver is enabled for the FIRST TIME (0171
+is landed but has never run — ring76/77/78 carry zero PRAGPU lines).
+
+## 0. What the selftest does (0171, read from the patch)
+
+`prague_gpu_probe()` (gated on `pragpu=1`) registers the driver + logs
+`PRAGPU: registered`; `pragpu_selftest=1` schedules a workloop task: 70 s
+delay → `prague_gpu_up()` → `pg_bringup()`: requires the `pragpu_pa` arena
+(0x31000000, the `/reserved-memory/graphic` carveout, outside XNU's 1 GiB RAM
+window), maps the GPU registers at `0xe8970000` + the arena, reads
+`SHADER_PRESENT_LO` (the FIRST GPU MMIO), powers L2 + all shader cores + tiler
+via the PWRON/READY handshake, builds the page tables, logs
+`PRAGPU: present: up, cores …`. Then the selftest reads GPU_ID/rev/shaders/
+tiler via MMIO and runs a WRITE_VALUE job (64-bit zero over a canary) through
+the client buffer/submit path → `status`/`output` → `OK`/`FAILED`.
+
+The feasibility doc's open question (research/driver-specs/prague-gpu-feasibility.md):
+does the ABL leave the G3D power domain on and `clk_g3d` running when XNU takes
+over? On hi6250 both are LPM3-MCU IPC. **Risk: a powered-off block can hang
+the bus** — the first MMIO read with the domain off can hang the kernel. A hang
+is a VALID, DECISIVE outcome (pralog keeps everything up to the hang point;
+recovery = user force-power-off → TWRP).
+
+## 1. Near-automatic readouts — prove ONLY that the args applied, NOT causation
+
+| readout | expected on T33 | proves |
+|---|---|---|
+| ring79 `PRAGPU: registered` | prints once | the driver was enabled (`pragpu=1` took) |
+| payload cmdline | 558 B with the three pragpu args (verified pre-flash) | packaging correct |
+
+## 2. The informative readouts — the branches (the readout must be able to fail)
+
+| ring79 outcome | reading | next |
+|---|---|---|
+| `PRAGPU SELFTEST: GPU_ID 0x830 rev … shaders … ` + `status 0 … -> OK` | **the ABL leaves the G3D domain on + clk_g3d running; the GPU is functional at XNU boot** — the first real GPU computation in the port's history | rendering integration: `pragpuaccel=1` (IOAcceleratorES), the `sweetfb_gpu` present path, fragment clear; then GLES/Metal surfaces |
+| `PRAGPU SELFTEST: GPU not up` | bring-up failed BEFORE the MMIO (the ring's printf says why: mapping failed / power handshake) — domain likely off or the arena is wrong | check the ring's failure reason; then the LPM3 IPC power/clock path |
+| ring SILENT after `PRAGPU: registered` (no `PRAGPU: present:` line; boot stops flushing ~70-100 s in) | **bus hang on the first MMIO read = the G3D domain is OFF at boot** — the feasibility doc's open question answered decisively | the LPM3 IPC power/clock bring-up patch (XNU-side mailbox transport for the LPM3 MCU: get/set-rate 0x0003020A/0x0003030A devid 2, regulator enable-step 0x00030004), with all GPU MMIO gated behind a verified power state |
+| `PRAGPU: present: needs pragpu_pa=…` | the arena arg didn't take — packaging error | re-check before any behavior reading |
+| `buffer failed` / `mapping failed` | the arena (0x31000000) is not usable as claimed | re-derive the arena from the DTS carveout / iomem |
+| GPU_ID reads 0 or garbage but no hang | the domain is partially on (registers answer but the block isn't properly powered/clocked) | the LPM3 clock path (get-rate/set-rate) before the power handshake |
+
+## 3. User procedure (after the flash)
+
+The phone reboots into XNU. **Wait ~3 minutes** (the selftest fires ~70-100 s
+into the boot), then return to TWRP and tell me — ring79 holds the answer
+either way. **If the screen freezes and stays frozen** (no lock screen after
+~3 min): that is the bus-hang branch — force power off (hold power ~10-20 s),
+boot into TWRP, and tell me. Do NOT wait for the lock screen (6-15 min); the
+GPU selftest result does not need it.
+
+## 4. Confounds kept visible
+
+- `prapmk=1` stays (the real key = the user's wake control; T32-confirmed).
+- `a5fb_keep_on=1`, `sweetfb_hz=1`, the touch args: all IDENTICAL to T32 —
+  controlled, not confounds. The `sweetfb_hz` 1→60 slice is a SEPARATE boot
+  (T34 candidate, work/PERF-BACKLOG.md) — not bundled (one variable).
+- The 0205 hold/watchdog-up quirk: irrelevant here (no key presses needed for
+  the selftest).
+- If the boot hangs, the ring keeps everything up to the hang point (pralog
+  flushes every 128 blocks) — the hang point itself is the evidence.
