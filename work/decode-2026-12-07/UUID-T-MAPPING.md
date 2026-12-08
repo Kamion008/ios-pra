@@ -79,6 +79,7 @@ fingerprints in the traces, drop counts).
 | 44 | `dbb0516275274adb8bbfaba16130b693` | 0x40 (4.4 MB) | **T27** | `out/pra-xnu-0206-1gb-fb10.img` `d8097bf1…`, 0206 (0206 patch SKIPPED in CI — T27 ≡ T26 code) | `sweetfb_hz=10 prapmk=1`, **no selftest** | **367** | 0–883.9 s / 193 transitions | lock screen reached, UI flush, bottom-edge swipes dead, **some taps reacted** (user 11-29) |
 | 44b | `938ee6c0b7894d86a6522187fec07e26` | 0x41 (93 KB) | **extra T27-image boot — provenance UNKNOWN** | 0206/T27 image (INFERRED: cmdline byte-identical to ring73/T27) | 477 B, byte-identical to T27: `sweetfb_hz=10 … prapmk=1`, **no selftest** | **0** | 0.007–212.296 s / zero touch reports | stalled before touch: `exec SpringBoard` 70.45 s, `exec backboardd` 84.95 s, xpcproxy `exit(78)` loop (48 init failures); date/trigger UNKNOWN; **NOT C1** (C1's 532 B cmdline is only in 0x42–0x43; §8.5) |
 | 45 | `608a4413eaf54d6a84188c3a7e0e2d6e` | 0x42–0x43 (2 files, 10.7 MB) | **T29** | `out/pra-xnu-0207-t23cmd-green-1gb.img` `de98398a…`, 0207 green + 1024 MiB ADT window (`0x40000000`) | 532 B: T23 cmdline (trace record 544 chars incl. prefix; `a5fb_keep_on=1 sweetfb_hz=1 … pratouchselftest=1 prapowerkey=900 prakeyevery=30`; 11 critical args) | **1757** | 0.007–1193.174 s (scaled ×3125/6) / 99 ring touch downs | home screen NOT reached; swipes dead "as previous boots, nothing changed"; real power button unresponsive; tap reaction UNKNOWN. Guard fired; digitizerEnabled=YES throughout the drop windows (§8) |
+| 46 | `da44092a9590495cb77c551cf96a1a2f` | 0x44 (1 file, 7.9 MB) | **T30** | `out/pra-xnu-0208-t23cmd-1gb.img` `442535cb…`, 0208 mask-only + 1024 MiB ADT window (`0x40000000`) | 532 B: T23 cmdline verbatim (incl. `prapowerkey=900 prakeyevery=30`; 11 critical args) | **0** guard + **151** backlight | 0.15–1176.05 s (wall-clock, timesync boot#47) / 140 trace touch transitions (145 ring) | home screen REACHED (user, first time) BUT touch wake-gated: "worked after the power key, stopped when pressed again". Guard drops 0 (0208 applied); all 151 backlight ignores in display-OFF stretches; digitizerEnabled tracks displayState 1:1 (§9) |
 
 Kernel fingerprints per archive (VERIFIED, grep counts in the decoded traces):
 `powerkey arm` present in all (0200+); `marked display-integrated` from T22
@@ -567,3 +568,93 @@ interpolation is INFERRED.
 - New for the 0208 design: the drops are not confined to system gestures; D1/D3
   contain mid-screen taps/drags that the guard also drops. 0208 must be read on
   both edge swipes and plain taps.
+
+## 9. T30 (0208 mask-only, 2026-12-08): the guard is gone; the gate is the display state
+
+### 9.1 Provenance, decode, and the recovered wall-clock
+
+- Harvest `work/harvest-2026-12-08/` (userdata.img sha `9671ae0f…793ab`
+  re-verified, 14,684,258,410 B; raw DELETED after extraction — space directive).
+  Extracted: Persist 68 files / 397,478,240 B (T30 = **0x44**, 7,936,880 B, the
+  only new archive), timesync (5,296 B = **47 boots** — superset of the Nov-30
+  4,960 B file), uuidtext 449 files / 150,950,962 B incl. dsc 31.
+  `work/harvest-2026-12-07/persist` KEPT (T29's only tracev3 copy).
+- Full decode: **444,042 records** (0x44 only), 11,523 needle-kept →
+  `analysis/t30-analysis.jsonl` (3.2 MB; streamed via
+  `uparse | extract-analysis.py`, no big intermediate).
+- **Wall-clock RECOVERED** (lost on T29): timesync boot#47
+  `da44092a9590495cb77c551cf96a1a2f`, boottime 30,398,523,000 ns, timebase
+  3125/6 — the decoder's anchor works, no ×3125/6 manual scaling needed.
+  Uptime = Time − 30.398523 s. Anchor (VERIFIED): backboardd internal stamps
+  match the computed wall clock to ~0.01 s (embedded "900.20239" vs 900.198 at
+  the first key notification @869.80 uptime). Span 0.15–1176.05 s.
+
+### 9.2 The two drop classes (the 0208 readout)
+
+| class | T29 | T30 | reading |
+|---|---|---|---|
+| `ignoring subevent … didUpdateMask` (the guard) | 1,757 | **0** | 0208's mask removal took effect — NEAR-AUTOMATIC, proves the patch applied, not causation |
+| `ignoring touch event ((backlight dim/off))` | 611 | **151** | PERSISTS (no collapse to 0 — the readout's expected shape). The 611→151 delta is user-activity dependent (the readout itself says so): T30's user had working windows, T29's user touched against a fully closed gate. Sender 0x100000129 in all 151 |
+
+All 151 ignores sit in display-OFF stretches; **zero** in ON stretches
+(overlay below). The suppression mechanism is now visible in the trace:
+`canceling events for suppression reason: backlight dim/off` +
+`<BSCompoundAssertion> (SuppressTouches-100000129) acquire` @600.18 s — before
+that acquire the same touches were DELIVERED (contacts tracked) and the UI
+still stayed inert on the blanked display; after it, everything is ignored.
+
+### 9.3 The gate model, refined — `digitizerEnabled` tracks the display 1:1
+
+32 `UISensor mode changing to:` records (91 sensor-mode records total). The
+score-4108 SpringBoard assertions (`SB + boot`, `SB + backlight-off`,
+`idle timer`, `pocketTouches`) carry `digitizerEnabled: NO` + `displayState:
+off` + `digitizerMode: tapToWake` + `multitouchHostStateKeys: (WakeOnTap…)`.
+Wake records: score 1/6 `digitizerEnabled: YES` + `display: on` (LockButton /
+NotificationDeviceWake sources).
+
+| uptime (s) | score | dig | disp | source / reason |
+|---|---|---|---|---|
+| 314.33 | 4008 | NO | — | backboardd launch |
+| 366.47–366.50 | 4108 | NO | off | SB + boot → SB + backlight-off (the boot latch) |
+| 512.69 | 4108 | NO | off | SB + backlight-off + pocketTouches |
+| 518.97 | 1 | YES | on | powerreq n=3 arg=1 (boot-time cycle; backboardd baseline wins) |
+| 582.28 | 4108 | NO | off | SB + pocketTouches + backlight-off |
+| 609.87 | 4108 | NO | off | SB + backlight-off (powerreq n=4 arg=0 @608.29) |
+| 873.39 | 1 | YES | on | press #1 wake (powerreq n=5 @873.38; lockUI @870.13; NotificationDeviceWake @874.24/882.38) |
+| 930.11 | 4108 | NO | off | press #3 sleep (ScreenSleepCoordinator LockButton; score-8 YES @930.10 is 10 ms transient) |
+| 990.28 | 1 | YES | on | press #5 wake (unlockUIFromSource:LockButton @990.21) |
+| 1050.61 | 4108 | NO | off | press #7 sleep |
+| 1110.68 | 1 | YES | on | press #9 wake |
+| 1170.93 | 4108 | NO | off | trace ends in an OFF stretch |
+
+Touch overlay (140 kernel touch transitions in the trace — the 141st `SWEET
+HID: touch` match is the `touch registered` line @0.19 s; ring has 145, delta 5
+is a trace/ring log-level difference, INFERRED): **105 in ON stretches
+(delivered — the user reached home), 33 in OFF stretches (UI inert)**, 2 = the
+selftest pair @254.65 s (`1079,1919` clamp fingerprint, inside a boot-time ON
+cycle). The user's first burst @589.26–599.87 (kernel `touch 0 down at 291,1858`
+/ `514,1919 edge` / `597,1919 edge` — the bottom-edge swipes) was delivered but
+inert; the SuppressTouches latch @600.18; ignores @603.30–608.68. Refinement of
+the boots.md outcome row's "18 pre-key": ring76 NR<3430 = 18 transitions = 2
+selftest + 16 user (real coords, last at line 2519).
+
+**This refines §8.3**: T29's "drops at digitizerEnabled YES" was the MASK guard
+(the 0202 Will/DidUpdateMask writes — gone in T30). With the guard removed,
+T30 shows the remaining gate follows the DISPLAY STATE exactly: touches are
+ignored iff the userland display is off, delivered iff on. `keep_on=1` holds the
+kernel FB on but cannot touch this — the gate is upstream of FB power (the
+handoff's §4 candidate (ii) is deprioritized on data; (iii) the sensor-mode /
+wake-path fix is the real lever).
+
+### 9.4 The dead handshake (the (iii)-design input)
+
+SpringBoard's assertions advertise `digitizerMode: tapToWake` +
+`multitouchHostStateKeys: (WakeOnTap…)`, and backboardd carries the
+tapToWake machinery (`send tapToWake to…` / `received tapToWake` strings,
+digitizer-gate note §1b) — but ring76 shows ZERO host-state keyvalue pushes
+(TouchDetectionMode only; T23 re-confirmed with the 0202 advertisement +
+accept-net live). The handshake never starts, our service never advertises the
+WakeOn* keys (0202 publishes only ScreenOn / DigitizerSurfaceCovered /
+PocketTouchesExpected), and a touch during display-off has no wake path.
+Wake sources observed WITHOUT a key: NotificationDeviceWake only (needs a
+notification; this port has no network). T31 (keyless) is the census of that.
