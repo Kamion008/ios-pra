@@ -70,3 +70,31 @@ GPU selftest result does not need it.
   the selftest).
 - If the boot hangs, the ring keeps everything up to the hang point (pralog
   flushes every 128 blocks) — the hang point itself is the evidence.
+## 5. OUTCOME (recorded post-hoc 2026-12-08, after T33) — the branch table missed a fourth outcome
+
+T33 produced a **kernel data abort panic inside `pg_bringup`** (user photo;
+ring79's panic flush failed so the text lives only in the photo): faulting pc
+symbolicated (CI kernel symtab, keepsyms=1) to `_pg_bringup+0xec`, and
+`SHADER_PRESENT_LO = 0x100` with far = x8+0x100 identifies the faulting
+instruction as **the first GPU register read `pg_rd(g_gpu, SHADER_PRESENT_LO)`**
+on the `ml_io_map(0xe8970000, 0x4000)` mapping — non-NULL, passed the NULL
+check, translation-faulted on first access. x9 = 0x31000000 = the arena local.
+
+**Amended branch reading:** the silent-hang branch and the `GPU not up` branch
+BOTH missed. The data-abort outcome sits between them: the GPU register block
+is not accessible through this mapping AT ALL (page-table-level failure, not a
+power-level bus abort and not a silent hang). The arena (pragpu_pa) did not
+fault. The mapping MECHANISM is the prime suspect: every working device
+mapping on this kernel is small or page-grained — DECON `ml_io_map(0x12860000,
+0x1000)`, eMMC `ml_io_map(base, max(reg,0x1000))`, and the donor-proven
+herolte Mali mapping is page-grained (`ml_io_map(pa & ~0xfffull, 0x1000)`,
+0234) — while 0171 maps the whole 0x4000 GPU window in ONE call.
+
+**T34 (the follow-up boot):** 0210 = page-grained GPU mapping (herolte style)
++ per-page telemetry (each page's map VA printed before any access, so a fault
+names the page) + the DECON map VA printed for comparison. If page 0 still
+faults, the mapping approach is cleared and the LPM3-IPC power/clock path
+(feasibility doc §"the PRA port must either reuse whatever rate the ABL left,
+speak the LPM3 IPC from XNU …") becomes the next patch. The §2 table above
+stands as written at pre-registration time; this section is the post-hoc
+amendment and is labeled as such.
