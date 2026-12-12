@@ -99,7 +99,7 @@ speak the LPM3 IPC from XNU …") becomes the next patch. The §2 table above
 stands as written at pre-registration time; this section is the post-hoc
 amendment and is labeled as such.
 
-## 6. T34 OUTCOME (recorded post-hoc 2026-12-12) — the level-0 contradiction
+## 6. T34 OUTCOME (recorded post-hoc 2026-12-12; ESR CORRECTED)
 
 T34 = 0210's page-grained map (kernel `b1d303fe…`, CI 49003464596) with per-page
 telemetry. The map printed all four KVAs (`0xfffffffa7f675000..78000`) and the
@@ -107,23 +107,32 @@ first read (`SHADER_PRESENT_LO` = page 0 + 0x100) STILL data-aborted: esr
 `0x96000210`, far = page 0 kva + 0x100, pc = `_pg_bringup+0xe4` = the `ldr
 w8, [x8]` after `add x8, x8, #0x100`.
 
-The §5 branch ("map page prints but page 0 still faults → the mapping approach
-is cleared → LPM3") is **NOT taken as written**: DFSC 0x10 = translation fault
-LEVEL 0, and with T1SZ = 25 the kernel walk is 3-level from LEVEL 1
-(root level `(25-16)/9` = 1), so a level-0 fault cannot come from the kernel
-TTBR1 walk at all. The next experiment is therefore NOT the LPM3 path but a
-mapping diagnostic: 0211 prints, for the GPU page, the arena, the scratch and a
-late DECON page, `AT S1E1R` + `PAR_EL1` + `TCR_EL1` + `TTBR1_EL1`, and does one
-real arena read through the same late `io_submap` path. Only if the PTE is
-proven present and the read still faults does the device/power hypothesis
-(LPM3 IPC clock/power) become the lead again.
+**CORRECTION (2026-12-12): DFSC 0x10 is `FSC_SYNC_EXT_ABORT` = synchronous
+external abort** (xnu-src/osfmk/arm64/proc_reg.h:1783), NOT "translation fault
+level 0" - the first reading used a wrong table row, and the "level-0 is
+architecturally impossible" argument built on it is void. A synchronous
+external abort is the bus rejecting the access: the GPU register block does
+not respond, i.e. its power/clock domain is OFF. The mapping path is not
+implicated (the arena maps and reads through the same late io_submap path).
+So the §5 branch reading stands after all: **the next lead is the LPM3 IPC
+power/clock path**. The 0211/0212 AT diagnostics were still run for the
+mapping record; they cannot turn the domain on.
 
 ## 7. T35 (0211) outcome + 0212
 
 T35 printed the four map KVAs and four `PRAGPU DIAG:` lines, then the SAME
-level-0 translation fault on the first GPU read. The DIAG values were VOID:
+synchronous external abort (DFSC 0x10, corrected decode) on the first GPU read. The DIAG values were VOID:
 the assembled kernel has `at s1e1r` but no `mrs PAR_EL1`/`mrs TCR_EL1` (`;`
 is a comment in Apple arm64 asm; reproduced locally). What T35 did prove:
 `arena[0]` read = 0xa5000024 through the same late io_submap path → the
 late mapping mechanism works; the GPU page is the outlier. 0212 re-runs the
 diagnostic with newline-separated asm (locally clang -S-verified).
+
+## 8. What the corrected decode means for the GPU plan
+
+The G3D domain is LPM3-managed on hi6250 (`clk_g3d` get/set-rate IPC 0x0003020A /
+0x0003030A devid 2, `g3d` regulator enable step 0x00030004 - feasibility doc §1),
+and no driver in this XNU tree speaks LPM3 (grep lpm3 over xnu-src: no source
+hits). The GPU workstream therefore now needs the LPM3 mailbox transport before
+any Mali register can be read. The display-fps slice (sweetfb_hz) is
+independent and remains the cheap performance win.
