@@ -98,3 +98,22 @@ faults, the mapping approach is cleared and the LPM3-IPC power/clock path
 speak the LPM3 IPC from XNU …") becomes the next patch. The §2 table above
 stands as written at pre-registration time; this section is the post-hoc
 amendment and is labeled as such.
+
+## 6. T34 OUTCOME (recorded post-hoc 2026-12-12) — the level-0 contradiction
+
+T34 = 0210's page-grained map (kernel `b1d303fe…`, CI 49003464596) with per-page
+telemetry. The map printed all four KVAs (`0xfffffffa7f675000..78000`) and the
+first read (`SHADER_PRESENT_LO` = page 0 + 0x100) STILL data-aborted: esr
+`0x96000210`, far = page 0 kva + 0x100, pc = `_pg_bringup+0xe4` = the `ldr
+w8, [x8]` after `add x8, x8, #0x100`.
+
+The §5 branch ("map page prints but page 0 still faults → the mapping approach
+is cleared → LPM3") is **NOT taken as written**: DFSC 0x10 = translation fault
+LEVEL 0, and with T1SZ = 25 the kernel walk is 3-level from LEVEL 1
+(root level `(25-16)/9` = 1), so a level-0 fault cannot come from the kernel
+TTBR1 walk at all. The next experiment is therefore NOT the LPM3 path but a
+mapping diagnostic: 0211 prints, for the GPU page, the arena, the scratch and a
+late DECON page, `AT S1E1R` + `PAR_EL1` + `TCR_EL1` + `TTBR1_EL1`, and does one
+real arena read through the same late `io_submap` path. Only if the PTE is
+proven present and the read still faults does the device/power hypothesis
+(LPM3 IPC clock/power) become the lead again.
