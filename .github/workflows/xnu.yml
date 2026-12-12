@@ -391,6 +391,10 @@ jobs:
           # discriminator: it exists only when 0208 applied (a 0202-only
           # kernel has the bare marker and none of this string).
           strings -a "$kernel" | grep -F '0208 DISABLED' >/dev/null
+          # 0210 page-grained GPU map guard: the per-page map telemetry
+          # ('PRAGPU: map page %u pa %#llx -> kva %#llx') exists only when
+          # 0210 applied - 0171's single-call map prints nothing per page.
+          strings -a "$kernel" | grep -F 'PRAGPU: map page' >/dev/null
           # 0203 display-power honesty guard: the power-transition notification
           # (one line per APPLIED off/on), backed by 0201's powerreq lines. If
           # 0203 is skipped no notification ever fires even though powerreq
