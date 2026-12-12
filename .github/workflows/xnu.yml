@@ -395,6 +395,9 @@ jobs:
           # ('PRAGPU: map page %u pa %#llx -> kva %#llx') exists only when
           # 0210 applied - 0171's single-call map prints nothing per page.
           strings -a "$kernel" | grep -F 'PRAGPU: map page' >/dev/null
+          # 0211 GPU map diagnostics guard: the AT/PAR/TCR telemetry
+          # ('PRAGPU DIAG:') exists only when 0211 applied.
+          strings -a "$kernel" | grep -F 'PRAGPU DIAG:' >/dev/null
           # 0203 display-power honesty guard: the power-transition notification
           # (one line per APPLIED off/on), backed by 0201's powerreq lines. If
           # 0203 is skipped no notification ever fires even though powerreq
