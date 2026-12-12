@@ -117,3 +117,13 @@ late DECON page, `AT S1E1R` + `PAR_EL1` + `TCR_EL1` + `TTBR1_EL1`, and does one
 real arena read through the same late `io_submap` path. Only if the PTE is
 proven present and the read still faults does the device/power hypothesis
 (LPM3 IPC clock/power) become the lead again.
+
+## 7. T35 (0211) outcome + 0212
+
+T35 printed the four map KVAs and four `PRAGPU DIAG:` lines, then the SAME
+level-0 translation fault on the first GPU read. The DIAG values were VOID:
+the assembled kernel has `at s1e1r` but no `mrs PAR_EL1`/`mrs TCR_EL1` (`;`
+is a comment in Apple arm64 asm; reproduced locally). What T35 did prove:
+`arena[0]` read = 0xa5000024 through the same late io_submap path → the
+late mapping mechanism works; the GPU page is the outlier. 0212 re-runs the
+diagnostic with newline-separated asm (locally clang -S-verified).

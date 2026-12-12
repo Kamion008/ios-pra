@@ -398,6 +398,9 @@ jobs:
           # 0211 GPU map diagnostics guard: the AT/PAR/TCR telemetry
           # ('PRAGPU DIAG:') exists only when 0211 applied.
           strings -a "$kernel" | grep -F 'PRAGPU DIAG:' >/dev/null
+          # 0212 asm fix guard: the format names PAR explicitly - 0211's
+          # format ('... AT %s fst ... par ...') does NOT contain this string.
+          strings -a "$kernel" | grep -F 'PRAGPU DIAG: %s va %#llx PAR' >/dev/null
           # 0203 display-power honesty guard: the power-transition notification
           # (one line per APPLIED off/on), backed by 0201's powerreq lines. If
           # 0203 is skipped no notification ever fires even though powerreq
