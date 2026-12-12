@@ -404,6 +404,9 @@ jobs:
           # 0213 LPM3 IPC guard: the mailbox send telemetry ('PRAGPU: lpm3')
           # exists only when 0213 applied.
           strings -a "$kernel" | grep -F 'PRAGPU: lpm3' >/dev/null
+          # 0214 LPM3 evidence guard: the skip-the-read-on-failed-send line
+          # exists only when 0214 applied.
+          strings -a "$kernel" | grep -F 'PRAGPU: present: lpm3 failed' >/dev/null
           # 0203 display-power honesty guard: the power-transition notification
           # (one line per APPLIED off/on), backed by 0201's powerreq lines. If
           # 0203 is skipped no notification ever fires even though powerreq
