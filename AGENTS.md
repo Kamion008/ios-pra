@@ -4,10 +4,10 @@
 Goal: boot the iPhone X iOS 16.7.16 userland on a Huawei PRA-LX1 (Kirin 655 /
 hi6250) via the Android boot image → EL1 loader (`shim/pra`) → a ported XNU
 (xnu-8796.141.3). Donor tree: `ios-galaxy-s8` (SWEET/A5XELTE).
-READ FIRST: the latest `HANDOFF_*.md` (currently `HANDOFF_2026-12-13.md`, written
-  after T34-T38: the GPU read is a synchronous external abort = the G3D domain
-  is off, the LPM3 mailbox send works but LPM3 never acks, the full vendor
-  kernel source is available in git, display 60 Hz = mixed) and is
+READ FIRST: the latest `HANDOFF_*.md` (currently `HANDOFF_2026-12-13b.md`, written
+  after T38: 0215 unmasks LPM3's mailbox interrupt as the one-variable test for
+  the no-ack, T39 (30 Hz) and T40 (0215) are packaged but not flashed, the local
+  Linux XNU build works, and PanVK cannot run on the T830 Midgard GPU) and is
   self-contained) — the
 single source of truth for status, verified facts, refuted theories and the
 do-not-do list. This file holds stable mechanics only.
@@ -26,8 +26,10 @@ do-not-do list. This file holds stable mechanics only.
 - `research/`, `live/`, `out/`, `xnu-src/`, `backup/` — gitignored artifacts.
 
 ## Build / package / flash / log
-- Build: CI only (no local macOS toolchain): `RUNNER=macos-15 tools/pra_ci.sh Kamion008/ios-pra`;
+- Build: CI is canonical: `RUNNER=macos-15 tools/pra_ci.sh Kamion008/ios-pra`;
   fetch a kernel with `gh run download <run-id> -R Kamion008/ios-pra -n xnu-kernel`.
+  A local Linux-host build also works now (stock LLVM + GNU make + iPhoneOS16.5 SDK +
+  cctools ld64, -j3) for compile checks only: see `work/LOCAL-BUILD-LINUX.md`.
 - Package: `bash tools/pra_package.sh <kernel.development.pra>` → `out/pra-xnu.img`.
 - Flash: `PRA_SERIAL="$PRA_SERIAL" bash tools/pra_flash_skip.sh out/<img>.img`
   — writes ONLY p27 (erecovery_kernel) via adb dd, then verifies a readback sha.
